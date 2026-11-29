@@ -17,6 +17,7 @@
 #include "wallpaper_service.h"
 #include "eaf_wallpaper.h"
 #include "management.h"
+#include "telemetry_log.h"
 #include "driver/gpio.h"
 #include "driver/usb_serial_jtag.h"
 #include "esp_timer.h"
@@ -296,6 +297,7 @@ static void receive(uint8_t type,const uint8_t *data,size_t n,void *ctx){
             if(runtime_snapshot(usb_snapshot,8192))send_packet(42,usb_snapshot,strlen(usb_snapshot));
             return;
         }
+        if(type==48){if(n==1&&data[0]==1)telemetry_clear();if(telemetry_json(usb_snapshot,8192))send_packet(48,usb_snapshot,strlen(usb_snapshot));return;}
         if(type==BR_STATE&&n==0){if(management_json(usb_snapshot,8192))send_packet(BR_STATE,usb_snapshot,strlen(usb_snapshot));return;}
         if(type==BR_COMMAND){
             if(!br_command_valid(data,n)){if(n>=4){uint8_t ack[5];memcpy(ack,data,4);ack[4]=MG_INVALID;send_packet(BR_ACK,ack,5);}return;}
@@ -378,6 +380,7 @@ static void charge_update(int mv){
     gpio_set_level(GPIO_NUM_38,allow);
     state.usb_host=usb_serial_jtag_is_connected();
     state.charge_allowed=allow;state.charge_pin=gpio_get_level(GPIO_NUM_38);state.charge_state=charge.state;state.charge_reason=charge.reason;state.charge_delta_mv=charge.delta_mv;
+    if(!charge.probing)telemetry_sample(mv,state.die_temp_c,state.usb_host,allow,badge_ui_is_asleep());
     badge_ui_charge_state(charge.state==CHARGE_IDLE&&state.usb_host?CHARGE_USB_ONLY:charge.state);
 }
 static void battery_update(void){
@@ -454,7 +457,7 @@ void app_main(void){
     lv_timer_set_period(lv_display_get_refr_timer(display),16);
     lv_display_add_event_cb(display,probe_event,LV_EVENT_ALL,NULL);
     lv_obj_remove_style_all(lv_screen_active());lv_obj_remove_flag(lv_screen_active(),LV_OBJ_FLAG_SCROLLABLE);
-    badge_ui_create(lv_screen_active(),&state,save_settings);management_init(&state);battery_init();motion_service_init();wifi_service_init(&state);ble_service_init(&state);wallpaper_service_init();app_service_init();timetiles_init();
+    badge_ui_create(lv_screen_active(),&state,save_settings);management_init(&state);telemetry_init();battery_init();motion_service_init();wifi_service_init(&state);ble_service_init(&state);wallpaper_service_init();app_service_init();timetiles_init();
     physical_touch_init();
     esp_lv_adapter_touch_config_t input=ESP_LV_ADAPTER_TOUCH_DEFAULT_CONFIG(display,&touch_handle);
     input.callbacks.custom_touch_read=adapter_touch;
