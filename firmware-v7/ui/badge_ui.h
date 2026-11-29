@@ -78,6 +78,7 @@ void badge_management_toggle(void);
 void badge_management_update(bool active,const char *code,unsigned remaining);
 void badge_ui_motion(void);
 void badge_ui_sleep(bool sleep);
+void badge_ui_tap_home(void);
 bool badge_ui_is_asleep(void);
 bool badge_ui_gallery_clean(void);
 void badge_ui_set_photo(const lv_image_dsc_t *photo);

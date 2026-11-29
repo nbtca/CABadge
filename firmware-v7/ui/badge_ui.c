@@ -750,6 +750,14 @@ void badge_ui_connected(bool on){connected=on;if(!on){applying=false;badge_ui_re
 void badge_ui_wall_pending(bool pending){ui_transition_cache_invalidate(home[0]);wall_pending=pending;shown(photo,wallpaper(s->wallpaper_index)&&!pending);if(!pending)applying=false;gallery_layout();preview_label();}
 void badge_ui_settings(int v,bool r){brightness_preview=-1;s->brightness=v;s->reduced_motion=r;badge_ui_refresh();if(save_settings)save_settings();}
 void badge_ui_motion(void){if(sleeping)badge_ui_sleep(false);}
+/* Double tap on the case while awake: go home from anywhere outside the apps, which use motion. */
+void badge_ui_tap_home(void){
+    int app,loading,error,tiles,players;badge_apps_status(&app,&loading,&error,&tiles,&players);
+    if(sleeping||app>=0||current>8||badge_ui_transition_active()||ui_transition_cache_direct_active()||drag.down)return;
+    if(current==0&&!display_index)return;
+    if(current==7){badge_ui_page(0,true);return;}
+    badge_ui_page(display_index?7:0,true);
+}
 void badge_ui_sleep(bool asleep){if(asleep){ui_transition_cache_direct_end();direct_external=false;transition_input(false,99);}if(asleep)brightness_preview=-1;if(asleep&&current==8)badge_ui_page(display_index?7:0,false);sleeping=asleep;wallpaper_playback();badge_ui_perf_enable(perf_enabled);shown(sleep_cover,asleep);if(asleep){lv_obj_move_foreground(sleep_cover);shown(toast,false);shown(status,false);}last_tick=lv_tick_get();}
 bool badge_ui_is_asleep(void){return sleeping;}
 bool badge_ui_gallery_clean(void){return current==0&&lv_obj_has_flag(status,LV_OBJ_FLAG_HIDDEN);}

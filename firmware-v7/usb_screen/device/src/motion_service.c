@@ -83,7 +83,7 @@ void motion_service_poll(void){
     if(events&MOTION_FACE_DOWN)pending_face_sleep=!asleep;
     if(!detector.down||xyz[2]>=-800||abs(xyz[0])>=250||abs(xyz[1])>=250)pending_face_sleep=false;
     if(events&MOTION_SHAKE){shakes++;if(!asleep)timetiles_shake();}
-    if(events&MOTION_DOUBLE_TAP)taps++;
+    if(events&MOTION_DOUBLE_TAP){taps++;if(!asleep)badge_ui_tap_home();}
     badge_apps_motion(detector.gravity[0]/1000.f,detector.gravity[1]/1000.f,(events&MOTION_SHAKE)!=0,true);
     if(!asleep&&pending_face_sleep&&!badge_ui_transition_active()){
         pending_face_sleep=false;automatic_sleep=true;face_sleeps++;badge_ui_sleep(true);
