@@ -3,9 +3,16 @@
 #include <stdio.h>
 #include <math.h>
 
-static int maximum(int a,int b){return a>b?a:b;}
-static int minimum(int a,int b){return a<b?a:b;}
-size_t ui_transition_compositor_rows(const ui_compositor_frame_t *f,int first,int rows,uint8_t *out){
+#ifdef ESP_PLATFORM
+#include "esp_attr.h"
+/* Instruction fetches from flash share the MSPI bus with the PSRAM reads this loop makes. */
+#define HOT IRAM_ATTR
+#else
+#define HOT
+#endif
+static inline int maximum(int a,int b){return a>b?a:b;}
+static inline int minimum(int a,int b){return a<b?a:b;}
+HOT size_t ui_transition_compositor_rows(const ui_compositor_frame_t *f,int first,int rows,uint8_t *out){
     size_t copied=0;
     for(int row=first;row<first+rows;row++){
         int y=f->y+row,left[UI_COMPOSITOR_LAYERS],right[UI_COMPOSITOR_LAYERS];
@@ -159,7 +166,8 @@ static bool begin(const ui_compositor_frame_t *f,ui_compositor_prepare_cb prepar
     if(!queue)queue=xQueueCreate(1,sizeof(*f));
     if(!stopped)stopped=xSemaphoreCreateBinary();
     if(!queue||!stopped)return false;
-    if(!worker&&xTaskCreate(run,"transition",4096,NULL,4,&worker)!=pdPASS)return false;
+    /* LVGL runs on core 1 at the same priority; sharing a core there tripled the per-frame pack time. */
+    if(!worker&&xTaskCreatePinnedToCore(run,"transition",4096,NULL,4,&worker,0)!=pdPASS)return false;
     if(!physical_display_transition_acquire())return false;
     blocks[0]=physical_display_transition_buffer(0);blocks[1]=physical_display_transition_buffer(1);
     if(!blocks[0]||!blocks[1]){physical_display_transition_release();return false;}
