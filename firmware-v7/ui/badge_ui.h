@@ -22,7 +22,7 @@ typedef struct {
     int wallpaper_index; /* 0 default, 1 ribbons, 2..32 persistent library IDs; persisted selection */
     int battery_mv;
     int charge_state,charge_reason,charge_delta_mv,die_temp_c;
-    bool charge_allowed,charge_pin;
+    bool charge_allowed,charge_pin,usb_host;
     int charge_probe_pullup,charge_probe_pulldown;
     int wifi_connected; /* -1 unknown, 0 disconnected, 1 connected */
     int ble_connected;

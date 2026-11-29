@@ -376,8 +376,9 @@ static void charge_update(int mv){
     /* Without a die reading the over-temperature guard cannot run, so keep charging off. */
     bool allow=state.die_temp_c>-100&&badge_charge_sample(&charge,mv,state.die_temp_c,tick());
     gpio_set_level(GPIO_NUM_38,allow);
+    state.usb_host=usb_serial_jtag_is_connected();
     state.charge_allowed=allow;state.charge_pin=gpio_get_level(GPIO_NUM_38);state.charge_state=charge.state;state.charge_reason=charge.reason;state.charge_delta_mv=charge.delta_mv;
-    badge_ui_charge_state(charge.state);
+    badge_ui_charge_state(charge.state==CHARGE_IDLE&&state.usb_host?CHARGE_USB_ONLY:charge.state);
 }
 static void battery_update(void){
     if(!adc||!calibration){charge_update(-1);return;}

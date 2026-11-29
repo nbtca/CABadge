@@ -9,7 +9,8 @@ idf_component_register(SRCS "main.c" "runtime_monitor.c" "display_perf.c" "frame
     PRIV_REQUIRES spi_flash
     REQUIRES ${eaf_extra_requires} esp_lv_eaf_player esp_lvgl_adapter esp_lcd_st77916 esp_lcd_touch esp_lcd esp_http_client mbedtls lvgl esp_partition esp_http_server esp_driver_spi esp_driver_ledc esp_driver_gpio esp_driver_i2c esp_driver_usb_serial_jtag esp_timer esp_psram esp_adc esp_driver_tsens nvs_flash esp_wifi esp_event esp_netif bt)
 
-target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=lv_timer_handler")
+# The console is off, so the SOF-based host detection must be pulled in explicitly.
+target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=lv_timer_handler" "-Wl,-u,usb_serial_jtag_connection_monitor_include")
 
 if("$ENV{CABADGE_EAF_INTERPOLATE}" STREQUAL "1")
     target_compile_definitions(${COMPONENT_LIB} PRIVATE CABADGE_EAF_INTERPOLATE=1)

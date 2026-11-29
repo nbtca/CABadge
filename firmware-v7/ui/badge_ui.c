@@ -690,8 +690,8 @@ void badge_ui_refresh(void){
     }
     if(battery_drawn!=battery.level||charge_drawn!=charge_shown){
         battery_drawn=battery.level;charge_drawn=charge_shown;
-        static const char *const charge_words[]={"","","充电中","电量充足","充电暂停"};
-        lv_label_set_text(charge_text,charge_shown>=0&&charge_shown<5?charge_words[charge_shown]:"");
+        static const char *const charge_words[]={"","","充电中","电量充足","充电暂停","USB 供电"};
+        lv_label_set_text(charge_text,charge_shown>=0&&charge_shown<6?charge_words[charge_shown]:"");
         lv_obj_set_style_text_color(charge_text,lv_color_hex(charge_shown==4?0xD64545:charge_shown==2?0x2E8B57:UI_MUTED),0);
         ui_transition_cache_invalidate_reason(drawer_content[0],"BATTERY_LEVEL");
         uint32_t color=battery.level<0?UI_MUTED:charge_shown==2?0x2E8B57:battery.level==0?0xD64545:UI_TEXT;
