@@ -569,10 +569,11 @@ void badge_ui_create(lv_obj_t *parent,badge_state_t *state,void (*save)(void)){
     p=details[3];header(p,"显示",3);sliders[1]=slider(p,1,153);text(p,"减少动态",65,211,167,&font18,UI_TEXT);
     reduced=badge_liquid_create(p,241,210,reduced_changed);
     text(p,"FPS",65,265,167,&font18,UI_TEXT);perf_switch=badge_liquid_create(p,241,264,perf_changed);
-    p=details[4];header(p,"设备信息",3);center(p,"CABadge",66,119,228,&font36,UI_TEXT);center(p,"计算机协会",80,183,200,&font18,UI_MUTED);center(p,UI_VERSION,72,234,216,&font14,UI_ACCENT);
-    storage_total=center(p,"Flash -- MB",58,256,244,&font14,UI_MUTED);
-    storage_free=center(p,"壁纸可用 --",58,278,244,&font14,UI_MUTED);
-    health_text[0]=center(p,"",58,300,244,&font14,UI_MUTED);health_text[1]=center(p,"",83,322,194,&font14,0xD64545);
+    /* Settings pages render inside a viewport clipped at y=300; keep every line above it. */
+    p=details[4];header(p,"设备信息",3);center(p,"CABadge",66,96,228,&font36,UI_TEXT);center(p,"计算机协会",80,152,200,&font18,UI_MUTED);center(p,UI_VERSION,72,190,216,&font14,UI_ACCENT);
+    storage_total=center(p,"Flash -- MB",58,212,244,&font14,UI_MUTED);
+    storage_free=center(p,"壁纸可用 --",58,232,244,&font14,UI_MUTED);
+    health_text[0]=center(p,"",58,252,244,&font14,UI_MUTED);health_text[1]=center(p,"",58,272,244,&font14,0xD64545);
     badge_wifi_create(root,s);badge_ble_create(root,s);badge_wallpaper_create(root);badge_apps_create(root);
     dimmer=box(root,0,0,360,360,0,180);sleep_cover=box(root,0,0,360,360,0,180);lv_obj_add_flag(sleep_cover,LV_OBJ_FLAG_CLICKABLE);lv_obj_add_event_cb(sleep_cover,wake,LV_EVENT_SHORT_CLICKED,NULL);shown(sleep_cover,false);
 #ifdef ESP_PLATFORM
