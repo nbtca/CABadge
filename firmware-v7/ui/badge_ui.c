@@ -28,7 +28,7 @@ static lv_obj_t *wifi_text,*ble_text,*battery_body,*battery_fill,*battery_tip,*b
 static lv_obj_t *dimmer,*sleep_cover,*transition_input_layer;
 static int transition_input_owner;
 static void transition_input(bool active,int owner);
-static lv_obj_t *perf_switch,*perf_label,*storage_total,*storage_free;
+static lv_obj_t *perf_switch,*perf_label,*storage_total,*storage_free,*health_text[2];
 static bool perf_enabled;
 bool badge_ui_perf_enabled(void){return perf_enabled;}
 void badge_ui_perf_enable(bool enabled){
@@ -572,6 +572,7 @@ void badge_ui_create(lv_obj_t *parent,badge_state_t *state,void (*save)(void)){
     p=details[4];header(p,"设备信息",3);center(p,"CABadge",66,119,228,&font36,UI_TEXT);center(p,"计算机协会",80,183,200,&font18,UI_MUTED);center(p,UI_VERSION,72,234,216,&font14,UI_ACCENT);
     storage_total=center(p,"Flash -- MB",58,256,244,&font14,UI_MUTED);
     storage_free=center(p,"壁纸可用 --",58,278,244,&font14,UI_MUTED);
+    health_text[0]=center(p,"",58,300,244,&font14,UI_MUTED);health_text[1]=center(p,"",83,322,194,&font14,0xD64545);
     badge_wifi_create(root,s);badge_ble_create(root,s);badge_wallpaper_create(root);badge_apps_create(root);
     dimmer=box(root,0,0,360,360,0,180);sleep_cover=box(root,0,0,360,360,0,180);lv_obj_add_flag(sleep_cover,LV_OBJ_FLAG_CLICKABLE);lv_obj_add_event_cb(sleep_cover,wake,LV_EVENT_SHORT_CLICKED,NULL);shown(sleep_cover,false);
 #ifdef ESP_PLATFORM
@@ -820,6 +821,14 @@ void badge_ui_probe_restore(int page){
     target(&detail_motion,1,false);lv_obj_stop_scroll_anim(gallery);gallery_layout();layout();badge_ui_page(page,false);
 }
 
+void badge_ui_health(const char *status,const char *warning){
+    for(int i=0;i<2;i++){
+        const char *line=i?warning:status;
+        if(!health_text[i]||!strcmp(lv_label_get_text(health_text[i]),line))continue;
+        ui_transition_cache_invalidate_reason(health_text[i],"HEALTH");
+        lv_label_set_text(health_text[i],line);
+    }
+}
 void badge_ui_storage(uint32_t total_bytes,uint32_t available_bytes,unsigned free_slots,bool valid){
     if(!storage_total||!storage_free)return;
     char total[48],available[80];

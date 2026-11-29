@@ -372,6 +372,18 @@ static void battery_init(void){
     temperature_sensor_config_t sensor=TEMPERATURE_SENSOR_CONFIG_DEFAULT(-10,80);
     if(temperature_sensor_install(&sensor,&die_sensor)!=ESP_OK||temperature_sensor_enable(die_sensor)!=ESP_OK)die_sensor=NULL;
 }
+static void health_update(int mv){
+    /* Wording sticks to glyphs already in the font subset. */
+    char line[96],battery[24]="电量 --",runtime[48],warning[32]="";
+    if(mv>=0)snprintf(battery,sizeof(battery),"电量 %.2f V",mv/1000.0);
+    unsigned minutes=(unsigned)(esp_timer_get_time()/60000000);
+    if(minutes<60)snprintf(runtime,sizeof(runtime),"已运行 %u 分",minutes);
+    else snprintf(runtime,sizeof(runtime),"已运行 %u 小时 %u 分",minutes/60,minutes%60);
+    unsigned crashes=telemetry_abnormal_count();
+    if(crashes)snprintf(warning,sizeof(warning),"异常重启 %u 次",crashes);
+    snprintf(line,sizeof(line),"%s · %s",battery,runtime);
+    badge_ui_health(line,warning);
+}
 static void charge_update(int mv){
     float celsius;
     state.die_temp_c=die_sensor&&temperature_sensor_get_celsius(die_sensor,&celsius)==ESP_OK?(int)lroundf(celsius):-100;
@@ -381,6 +393,7 @@ static void charge_update(int mv){
     state.usb_host=usb_serial_jtag_is_connected();
     state.charge_allowed=allow;state.charge_pin=gpio_get_level(GPIO_NUM_38);state.charge_state=charge.state;state.charge_reason=charge.reason;state.charge_delta_mv=charge.delta_mv;
     if(!charge.probing)telemetry_sample(mv,state.die_temp_c,state.usb_host,allow,badge_ui_is_asleep());
+    health_update(mv);
     badge_ui_charge_state(charge.state==CHARGE_IDLE&&state.usb_host?CHARGE_USB_ONLY:charge.state);
 }
 static void battery_update(void){

@@ -20,3 +20,5 @@ void telemetry_init(void);
 void telemetry_sample(int battery_mv,int die_c,bool usb_host,bool charge_allowed,bool asleep);
 size_t telemetry_json(char *out,size_t n);
 void telemetry_clear(void);
+/* Abnormal resets since the log was last cleared. */
+unsigned telemetry_abnormal_count(void);

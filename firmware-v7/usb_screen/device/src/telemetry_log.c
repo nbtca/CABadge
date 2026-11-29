@@ -90,6 +90,7 @@ size_t telemetry_json(char *out,size_t n){
     used+=snprintf(out+used,n-used,"]}");
     return used<n?used:0;
 }
+unsigned telemetry_abnormal_count(void){return ready?(unsigned)event_head:0;}
 void telemetry_clear(void){
     if(!ready)return;
     for(int i=0;i<BLOCKS;i++){char k[4];snprintf(k,4,"b%d",i);nvs_erase_key(log_nvs,k);}

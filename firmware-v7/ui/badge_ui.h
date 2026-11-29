@@ -135,3 +135,5 @@ bool badge_ui_direct_panel(lv_obj_t *panel,int x);
 void badge_ui_direct_panel_end(void);
 
 void badge_ui_storage(uint32_t total_bytes,uint32_t available_bytes,unsigned free_slots,bool valid);
+/* Second line is shown in red and stays empty when there is nothing to warn about. */
+void badge_ui_health(const char *status,const char *warning);
