@@ -478,7 +478,27 @@ static void transition_input(bool active,int owner){
 }
 static void draggable(lv_obj_t *o,int owner){lv_obj_add_flag(o,LV_OBJ_FLAG_CLICKABLE);lv_obj_remove_flag(o,LV_OBJ_FLAG_GESTURE_BUBBLE);lv_obj_add_event_cb(o,badge_ui_click_guard,LV_EVENT_ALL,NULL);lv_obj_add_event_cb(o,drag_event,LV_EVENT_ALL,(void*)(intptr_t)owner);}
 static void go(lv_event_t *e){badge_ui_page((int)(intptr_t)lv_event_get_user_data(e),true);}
-static void header(lv_obj_t *p,const char *title,int parent){lv_obj_t *b=button(p,"‹",85,36,44,44,go,parent);lv_obj_set_style_bg_opa(b,0,0);lv_obj_set_style_text_font(lv_obj_get_child(b,0),&font24,0);center(p,title,124,31,145,&font24,UI_TEXT);}
+/* Every detail page can go back two ways: the ‹ button, or a swipe right that starts at the left rim.
+   Back buttons are raised above page content once all pages exist, so later widgets cannot cover them. */
+static lv_obj_t *back_buttons[5];static int back_count;
+enum { EDGE_START=45, EDGE_DISTANCE=70 };
+static lv_point_t edge_from;static bool edge_armed;
+static void edge_back(lv_event_t *e){
+    lv_event_code_t code=lv_event_get_code(e);lv_indev_t *in=lv_indev_active();if(!in)return;
+    lv_point_t p;lv_indev_get_point(in,&p);
+    if(code==LV_EVENT_PRESSED){edge_from=p;edge_armed=p.x<EDGE_START;}
+    else if(code==LV_EVENT_PRESS_LOST)edge_armed=false;
+    else if(code==LV_EVENT_RELEASED&&edge_armed){
+        edge_armed=false;int dx=p.x-edge_from.x,dy=p.y-edge_from.y;
+        if(dx>EDGE_DISTANCE&&abs(dy)<dx)badge_ui_page((int)(intptr_t)lv_event_get_user_data(e),true);
+    }
+}
+static void header(lv_obj_t *p,const char *title,int parent){
+    lv_obj_t *b=button(p,"‹",85,36,44,44,go,parent);lv_obj_set_style_bg_opa(b,0,0);lv_obj_set_style_text_font(lv_obj_get_child(b,0),&font24,0);
+    lv_obj_set_ext_click_area(b,10);center(p,title,124,31,145,&font24,UI_TEXT);
+    if(back_count<5)back_buttons[back_count++]=b;
+    lv_obj_add_flag(p,LV_OBJ_FLAG_CLICKABLE);lv_obj_add_event_cb(p,edge_back,LV_EVENT_ALL,(void*)(intptr_t)parent);
+}
 static void delete_clicked(lv_event_t *e){
     (void)e;int id=item_id(selection);if(id<2)return;
     if(delete_confirm!=id){delete_confirm=id;preview_label();return;}
@@ -585,6 +605,7 @@ void badge_ui_create(lv_obj_t *parent,badge_state_t *state,void (*save)(void)){
         while(lv_obj_get_child(drawers[j],0)!=drawer_content[j])lv_obj_set_parent(lv_obj_get_child(drawers[j],0),drawer_content[j]);
         ui_transition_cache_register(drawer_content[j],true);ui_transition_cache_identify(drawer_content[j],2+j);ui_transition_cache_keep(drawer_content[j],true);
     }
+    for(int j=0;j<back_count;j++)lv_obj_move_foreground(back_buttons[j]);
     for(int j=0;j<5;j++){ui_transition_cache_register(details[j],false);ui_transition_cache_identify(details[j],10+j);}
     for(int j=0;j<2;j++){ui_transition_cache_register(home[j],true);ui_transition_cache_identify(home[j],j);ui_transition_cache_keep(home[j],j==0);}
     transition_input_layer=box(lv_layer_top(),0,0,360,360,0,0);
