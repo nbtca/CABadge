@@ -25,7 +25,10 @@
 #include "esp_adc/adc_oneshot.h"
 #include "esp_adc/adc_cali.h"
 #include "esp_adc/adc_cali_scheme.h"
+#include "driver/temperature_sensor.h"
+#include "ui/charge_policy.h"
 #include "nvs_flash.h"
+#include <math.h>
 #include "nvs.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -41,7 +44,9 @@ uint32_t __wrap_lv_timer_handler(void){
     return delay;
 }
 
-static badge_state_t state={.brightness=70,.wallpaper_index=-1,.battery_mv=-1,.wifi_rssi=-127,.live=true,.wifi_enabled=true};
+static badge_state_t state={.brightness=70,.wallpaper_index=-1,.battery_mv=-1,.die_temp_c=-100,.wifi_rssi=-127,.live=true,.wifi_enabled=true};
+static temperature_sensor_handle_t die_sensor;
+static badge_charge_t charge;
 void wifi_service_init(badge_state_t *state);
 void wifi_service_poll(void);
 void ble_service_init(badge_state_t *state);
@@ -361,15 +366,27 @@ static void battery_init(void){
     if(adc_oneshot_config_channel(adc,adc_channel,&channel)!=ESP_OK){adc_oneshot_del_unit(adc);adc=NULL;return;}
     adc_cali_curve_fitting_config_t cal={.unit_id=unit,.chan=adc_channel,.atten=ADC_ATTEN_DB_6,.bitwidth=ADC_BITWIDTH_DEFAULT};
     adc_cali_create_scheme_curve_fitting(&cal,&calibration);
+    temperature_sensor_config_t sensor=TEMPERATURE_SENSOR_CONFIG_DEFAULT(-10,80);
+    if(temperature_sensor_install(&sensor,&die_sensor)!=ESP_OK||temperature_sensor_enable(die_sensor)!=ESP_OK)die_sensor=NULL;
+}
+static void charge_update(int mv){
+    float celsius;
+    state.die_temp_c=die_sensor&&temperature_sensor_get_celsius(die_sensor,&celsius)==ESP_OK?(int)lroundf(celsius):-100;
+    /* Without a die reading the over-temperature guard cannot run, so keep charging off. */
+    bool allow=state.die_temp_c>-100&&badge_charge_sample(&charge,mv,state.die_temp_c,tick());
+    gpio_set_level(GPIO_NUM_38,allow);
+    state.charge_allowed=allow;state.charge_state=charge.state;state.charge_reason=charge.reason;state.charge_delta_mv=charge.delta_mv;
+    badge_ui_charge_state(charge.state);
 }
 static void battery_update(void){
-    if(!adc||!calibration)return;
-    int sum=0,raw,mv;
-    for(int i=0;i<32;i++){if(adc_oneshot_read(adc,adc_channel,&raw)!=ESP_OK){state.battery_mv=-1;badge_ui_battery_sample(-1);return;}sum+=raw;}
-    if(adc_cali_raw_to_voltage(calibration,(sum+16)/32,&mv)==ESP_OK){
-        /* Frozen R36/R37 divider is 3:1; preserve user-confirmed gain of 1.0. */
-        state.battery_mv=mv*3;badge_ui_battery_sample(state.battery_mv);
-    }else {state.battery_mv=-1;badge_ui_battery_sample(-1);}
+    if(!adc||!calibration){charge_update(-1);return;}
+    int sum=0,raw,mv=-1;
+    for(int i=0;i<32;i++){if(adc_oneshot_read(adc,adc_channel,&raw)!=ESP_OK){sum=-1;break;}sum+=raw;}
+    /* Frozen R36/R37 divider is 3:1; preserve user-confirmed gain of 1.0. */
+    if(sum>=0&&adc_cali_raw_to_voltage(calibration,(sum+16)/32,&mv)==ESP_OK)mv*=3;else mv=-1;
+    /* The charge-off probe sample would draw the icon one band low every 20 s. */
+    if(!charge.probing){state.battery_mv=mv;badge_ui_battery_sample(mv);}
+    charge_update(mv);
 }
 static void service_poll(lv_timer_t *timer){
     (void)timer;static uint32_t battery_tick;int64_t poll_at=esp_timer_get_time();

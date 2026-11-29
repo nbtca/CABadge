@@ -24,7 +24,7 @@ static void (*save_settings)(void),(*control)(int,int);
 static lv_obj_t *root,*home[2],*photo,*menu_photo,*drawers[2],*details[5];
 static lv_obj_t *gallery,*drawer_content[2];
 static lv_obj_t *tiles[3],*tile_images[3],*wall_title,*apply_button,*delete_button,*toast,*status;
-static lv_obj_t *wifi_text,*ble_text,*battery_body,*battery_fill,*battery_tip,*battery_unknown,*sliders[2],*brightness_text[2],*reduced;
+static lv_obj_t *wifi_text,*ble_text,*battery_body,*battery_fill,*battery_tip,*battery_unknown,*charge_text,*sliders[2],*brightness_text[2],*reduced;
 static lv_obj_t *dimmer,*sleep_cover,*transition_input_layer;
 static int transition_input_owner;
 static void transition_input(bool active,int owner);
@@ -64,7 +64,7 @@ extern bool app_service_map_busy(void);
 #endif
 static bool sleeping,connected,wall_pending,applying;
 static badge_battery_t battery={.level=-1};
-static int battery_drawn=-2;
+static int battery_drawn=-2,charge_shown=-1,charge_drawn=-1;
 static uint32_t toast_until,status_until,applied_until;
 static lv_obj_t *slider_tail[2];
 static float tail_value[2],tail_from[2],tail_target[2];
@@ -540,6 +540,7 @@ void badge_ui_create(lv_obj_t *parent,badge_state_t *state,void (*save)(void)){
     battery_tip=box(p,201,77,3,8,UI_MUTED,1);
     battery_fill=box(battery_body,3,3,1,12,UI_ACCENT,2);shown(battery_fill,false);
     battery_unknown=center(battery_body,"?",0,0,38,&font14,UI_MUTED);
+    charge_text=text(p,"",48,73,100,&font14,UI_MUTED);lv_obj_set_style_text_align(charge_text,LV_TEXT_ALIGN_RIGHT,0);
     lv_obj_t *w=button(p,"Wi-Fi",48,102,127,76,wifi_toggle,0);wifi_text=lv_obj_get_child(w,0);primary(w);lv_obj_add_event_cb(w,wifi_long,LV_EVENT_LONG_PRESSED,NULL);
     lv_obj_t *b=button(p,"蓝牙",185,102,127,76,ble_toggle,0);ble_text=lv_obj_get_child(b,0);primary(b);lv_obj_add_event_cb(b,ble_long,LV_EVENT_LONG_PRESSED,NULL);
     sliders[0]=slider(p,0,236);button(p,"手机管理",64,267,112,44,manage,0);button(p,"息屏",184,267,112,44,sleep_clicked,0);box(p,154,331,52,4,0xAAB6C3,2);
@@ -687,10 +688,13 @@ void badge_ui_refresh(void){
         if(changed&0xfff)ui_transition_cache_invalidate_reason(drawer_content[0],"CONTROL_SETTING");
         cache_state=state;
     }
-    if(battery_drawn!=battery.level){
-        battery_drawn=battery.level;
+    if(battery_drawn!=battery.level||charge_drawn!=charge_shown){
+        battery_drawn=battery.level;charge_drawn=charge_shown;
+        static const char *const charge_words[]={"","","充电中","电量充足","充电暂停"};
+        lv_label_set_text(charge_text,charge_shown>=0&&charge_shown<5?charge_words[charge_shown]:"");
+        lv_obj_set_style_text_color(charge_text,lv_color_hex(charge_shown==4?0xD64545:charge_shown==2?0x2E8B57:UI_MUTED),0);
         ui_transition_cache_invalidate_reason(drawer_content[0],"BATTERY_LEVEL");
-        uint32_t color=battery.level<0?UI_MUTED:battery.level==0?0xD64545:UI_TEXT;
+        uint32_t color=battery.level<0?UI_MUTED:charge_shown==2?0x2E8B57:battery.level==0?0xD64545:UI_TEXT;
         lv_obj_set_style_border_color(battery_body,lv_color_hex(color),0);
         lv_obj_set_style_bg_color(battery_tip,lv_color_hex(color),0);
         lv_obj_set_style_bg_color(battery_fill,lv_color_hex(color),0);
@@ -712,6 +716,10 @@ void badge_ui_refresh(void){
     badge_wifi_refresh();if(lv_image_get_src(photo)!=wallpaper(s->wallpaper_index)){ui_transition_cache_invalidate(home[0]);lv_image_set_src(photo,wallpaper(s->wallpaper_index));}shown(photo,wallpaper(s->wallpaper_index)&&!wall_pending);
     if(lv_image_get_src(menu_photo)!=wallpaper(s->wallpaper_index)){ui_transition_cache_invalidate(drawer_content[1]);lv_image_set_src(menu_photo,wallpaper(s->wallpaper_index));}
     shown(menu_photo,wallpaper(s->wallpaper_index)!=NULL);preview_label();
+}
+void badge_ui_charge_state(int state){
+    if(charge_shown==state)return;
+    charge_shown=state;badge_ui_refresh();
 }
 void badge_ui_battery_sample(int mv){
     badge_battery_sample(&battery,mv,lv_tick_get());
