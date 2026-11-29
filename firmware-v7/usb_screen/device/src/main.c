@@ -375,7 +375,7 @@ static void charge_update(int mv){
     /* Without a die reading the over-temperature guard cannot run, so keep charging off. */
     bool allow=state.die_temp_c>-100&&badge_charge_sample(&charge,mv,state.die_temp_c,tick());
     gpio_set_level(GPIO_NUM_38,allow);
-    state.charge_allowed=allow;state.charge_state=charge.state;state.charge_reason=charge.reason;state.charge_delta_mv=charge.delta_mv;
+    state.charge_allowed=allow;state.charge_pin=gpio_get_level(GPIO_NUM_38);state.charge_state=charge.state;state.charge_reason=charge.reason;state.charge_delta_mv=charge.delta_mv;
     badge_ui_charge_state(charge.state);
 }
 static void battery_update(void){
@@ -419,7 +419,7 @@ static void service_poll(lv_timer_t *timer){
 }
 void app_main(void){
     gpio_set_level(GPIO_NUM_1,0);gpio_set_direction(GPIO_NUM_1,GPIO_MODE_OUTPUT);
-    gpio_set_level(GPIO_NUM_38,0);gpio_set_direction(GPIO_NUM_38,GPIO_MODE_OUTPUT);
+    gpio_set_level(GPIO_NUM_38,0);gpio_set_direction(GPIO_NUM_38,GPIO_MODE_INPUT_OUTPUT);
     if(!esp_psram_is_initialized())return;
     if(nvs_flash_init()==ESP_OK&&nvs_open("badge_ui",NVS_READWRITE,&settings)==ESP_OK){
         int32_t value;

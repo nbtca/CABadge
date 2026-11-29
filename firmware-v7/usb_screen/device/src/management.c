@@ -86,7 +86,7 @@ static void make_snapshot(void){
     cJSON *charge=cJSON_AddObjectToObject(root,"charge");
     static const char *const charge_states[]={"unknown","idle","charging","full","paused"},*const charge_reasons[]={"none","voltage","temperature","timer"};
     string(charge,"state",charge_states[state->charge_state]);string(charge,"pause_reason",charge_reasons[state->charge_reason]);
-    boolean(charge,"allowed",state->charge_allowed);number(charge,"probe_drop_mv",state->charge_delta_mv);
+    boolean(charge,"allowed",state->charge_allowed);boolean(charge,"pin_high",state->charge_pin);number(charge,"probe_drop_mv",state->charge_delta_mv);
     if(state->die_temp_c>-100)number(charge,"die_temp_c",state->die_temp_c);else cJSON_AddNullToObject(charge,"die_temp_c");
     number(root,"brightness",state->brightness);boolean(root,"asleep",badge_ui_is_asleep());boolean(root,"reduced_motion",state->reduced_motion);
     string(root,"brightness_scope","backlight");
