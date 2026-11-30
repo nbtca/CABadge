@@ -362,6 +362,22 @@ static void battery_init(void){
     adc_cali_curve_fitting_config_t cal={.unit_id=unit,.chan=adc_channel,.atten=ADC_ATTEN_DB_6,.bitwidth=ADC_BITWIDTH_DEFAULT};
     adc_cali_create_scheme_curve_fitting(&cal,&calibration);
 }
+bool wifi_service_rest(bool rest);
+bool ble_service_rest(bool rest);
+/* Radios stop after two minutes asleep and come back on wake, unless something is using them. */
+enum { RADIO_REST_MS=2*60*1000 };
+static void radio_rest_poll(void){
+    static uint32_t asleep_since;static bool resting,asleep_before;
+    bool asleep=badge_ui_is_asleep();uint32_t now=tick();
+    if(asleep&&!asleep_before)asleep_since=now;
+    asleep_before=asleep;
+    if(!asleep){if(resting){wifi_service_rest(false);ble_service_rest(false);resting=false;}return;}
+    static uint32_t checked;if(resting||now-asleep_since<RADIO_REST_MS||now-checked<2000||wallpaper_busy())return;
+    checked=now;
+    bool wifi=wifi_service_rest(true),ble=ble_service_rest(true);
+    if(!wifi||!ble){wifi_service_rest(false);ble_service_rest(false);asleep_since=now;return;} /* busy: retry later */
+    resting=true;
+}
 static void battery_update(void){
     if(!adc||!calibration)return;
     int sum=0,raw,mv;
@@ -391,6 +407,7 @@ static void service_poll(lv_timer_t *timer){
             uint8_t ack[10]={JX_WALL_FINISH,(uint8_t)finished_result};jx_put32(ack+2,finished_session);send_packet(JX_WALL_ACK,ack,sizeof(ack));
         }
         if(tick()-battery_tick>=2000){measured=runtime_begin();battery_update();runtime_end(MON_BATTERY,measured);battery_tick=tick();}
+        radio_rest_poll();
         measured=runtime_begin();management_poll();runtime_end(MON_MANAGEMENT,measured);
         if(bridge&&attached&&tick()-bridge_seen>5000){attached=false;wallpaper_cancel(1,0);}
         if(monitor_scene>=0){if(!attached||tick()-bridge_seen>5000){monitor_scene=-1;badge_ui_probe_restore(0);}else {unsigned elapsed=tick()-monitor_epoch;if(monitor_remaining&&elapsed>=20*monitor_period)monitor_scene=-1;else badge_ui_probe_scene(monitor_scene,elapsed);}}
