@@ -27,7 +27,7 @@ pwsh -NoProfile -File firmware-v7/usb_screen/build.ps1
 
 脚本先解析唯一版本配置，生成 UI 与 CMake 版本，再按一份源清单复制和计算输入指纹。每次构建使用全新暂存目录，避免已删除的源文件残留参与编译；先前构建暂存保留供追查。`source_commit`、`source_dirty`、变体和构建参数写入输出 `verification.json`。输出为本工作树 `outputs/builds/<工作树标识>/` 下的独立时间戳目录，包含三个 BIN、ELF、有效 sdkconfig、壁纸测试资源和清单，不覆盖旧固件包。
 
-PlatformIO 固定 espressif32 7.1.3、framework-espidf 4.60100.0（ESP-IDF 6.1.0）；LVGL 9.4.0、Adapter 0.7.1、ST77916 2.0.2 等组件由清单和 dependencies.lock 约束。详细诊断、emote 与插帧构建使用独立配置目录，不能作为默认版本混用。
+PlatformIO 固定 espressif32 7.1.3、framework-espidf 4.60100.0（ESP-IDF 6.1.0）；LVGL 9.4.0、Adapter 0.7.1、ST77916 2.0.2 等组件由清单和 dependencies.lock 约束；锁文件与实际解析结果一致，组件缓存就绪后构建不再访问组件注册表。详细诊断、emote 与插帧构建使用独立配置目录，不能作为默认版本混用。
 
 `-ConfigurationOnly` 仅输出解析结果，不创建暂存或编译；定制姓名必须指定独立 `-BuildVariant`，示例见[开发约定](DEVELOPMENT.md)。
 
