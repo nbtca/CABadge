@@ -383,7 +383,9 @@ static void service_poll(lv_timer_t *timer){
         measured=runtime_begin();wifi_service_poll();runtime_end(MON_WIFI,measured);
         measured=runtime_begin();ble_service_poll();runtime_end(MON_BLE,measured);
         measured=runtime_begin();motion_service_poll();runtime_end(MON_MOTION,measured);
-        measured=runtime_begin();wallpaper_service_poll();app_service_poll();runtime_end(MON_WALL,measured);
+        /* Screen off: thumbnails and app results have no viewer, so 10 Hz keeps uploads and wake responsive. */
+        static uint32_t wall_tick;bool wall_due=!badge_ui_is_asleep()||tick()-wall_tick>=100;
+        if(wall_due){wall_tick=tick();measured=runtime_begin();wallpaper_service_poll();app_service_poll();runtime_end(MON_WALL,measured);}
         uint32_t finished_session;int finished_result;
         if(wallpaper_finish_result(&finished_session,&finished_result)&&attached){
             uint8_t ack[10]={JX_WALL_FINISH,(uint8_t)finished_result};jx_put32(ack+2,finished_session);send_packet(JX_WALL_ACK,ack,sizeof(ack));
