@@ -209,11 +209,23 @@ static lv_obj_t *text(lv_obj_t *p,const char *value,int x,int y,int w,const lv_f
 static lv_obj_t *center(lv_obj_t *p,const char *value,int x,int y,int w,const lv_font_t *font,uint32_t color){
     lv_obj_t *o=text(p,value,x,y,w,font,color);lv_obj_set_style_text_align(o,LV_TEXT_ALIGN_CENTER,0);return o;
 }
+/* Shrinks the background only: transform_scale would render the button through a layer. */
+void badge_ui_press(lv_obj_t *o,int w,int h){
+    static const lv_style_prop_t props[]={LV_STYLE_TRANSFORM_WIDTH,LV_STYLE_TRANSFORM_HEIGHT,LV_STYLE_BG_COLOR,0};
+    static lv_style_transition_dsc_t in,out;
+    if(!in.props){
+        lv_style_transition_dsc_init(&in,props,lv_anim_path_ease_out,60,0,NULL);
+        lv_style_transition_dsc_init(&out,props,lv_anim_path_ease_out,180,0,NULL);
+    }
+    lv_obj_set_style_transform_width(o,-(w/50>2?w/50:2),LV_STATE_PRESSED);
+    lv_obj_set_style_transform_height(o,-(h/50>2?h/50:2),LV_STATE_PRESSED);
+    lv_obj_set_style_transition(o,&in,LV_STATE_PRESSED);lv_obj_set_style_transition(o,&out,0);
+}
 static lv_obj_t *button(lv_obj_t *p,const char *value,int x,int y,int w,int h,lv_event_cb_t cb,int arg){
     lv_obj_t *o=box(p,x,y,w,h,UI_SURFACE,18);lv_obj_add_flag(o,LV_OBJ_FLAG_CLICKABLE);
     lv_obj_remove_flag(o,LV_OBJ_FLAG_GESTURE_BUBBLE|LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_set_style_bg_color(o,lv_color_hex(UI_SELECTED),LV_STATE_PRESSED);lv_obj_set_style_opa(o,110,LV_STATE_DISABLED);
-    lv_obj_t *l=center(o,value,0,0,w,&font18,UI_TEXT);lv_obj_center(l);
+    lv_obj_t *l=center(o,value,0,0,w,&font18,UI_TEXT);lv_obj_center(l);badge_ui_press(o,w,h);
     lv_obj_add_event_cb(o,badge_ui_click_guard,LV_EVENT_ALL,NULL);
     if(cb)lv_obj_add_event_cb(o,cb,LV_EVENT_SHORT_CLICKED,(void*)(intptr_t)arg);
     return o;

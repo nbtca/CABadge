@@ -56,6 +56,7 @@ typedef struct {
 extern const lv_font_t font14, font18, font24, font36, font56;
 extern const lv_image_dsc_t badge_logo;
 void badge_ui_click_guard(lv_event_t *event);
+void badge_ui_press(lv_obj_t *object,int width,int height);
 void badge_ui_create(lv_obj_t *parent, badge_state_t *state, void (*save)(void));
 void badge_ui_page(int index, bool animate);
 int badge_ui_current_page(void);
