@@ -99,6 +99,12 @@ void badge_ui_click_guard(lv_event_t *e){
     if((consumed||badge_ui_transition_active())&&(code==LV_EVENT_SHORT_CLICKED||code==LV_EVENT_CLICKED||code==LV_EVENT_LONG_PRESSED))lv_event_stop_processing(e);
 }
 static float clamp(float x,float a,float b){return x<a?a:x>b?b:x;}
+/* UIScrollView rubber band, c=0.55: the spring in target() brings the page back. */
+static float rubber(float x,float a,float b){
+    if(x<a)return a-(1-1/((a-x)*.55f+1));
+    if(x>b)return b+(1-1/((x-b)*.55f+1));
+    return x;
+}
 static void shown(lv_obj_t *o,bool yes){if(!o)return;ui_transition_cache_show(o,yes);}
 static lv_obj_t *box(lv_obj_t *p,int x,int y,int w,int h,uint32_t color,int radius){
     lv_obj_t *o=lv_obj_create(p);lv_obj_remove_style_all(o);lv_obj_set_pos(o,x,y);lv_obj_set_size(o,w,h);
@@ -354,11 +360,11 @@ static bool direct_layout(void){
         if(detail_from){objects[n]=detail_from;xy[n*2]=vx-(int)lroundf(detail_direction*w*detail_motion.value);xy[n*2+1]=vy;n++;}
         if(detail_to){objects[n]=detail_to;xy[n*2]=vx+(int)lroundf(detail_direction*w*(1-detail_motion.value));xy[n*2+1]=vy;n++;}
     }else if((drawer_motion.moving&&(fabsf(drawer_motion.value-drawer_motion.target)>.0001f||fabsf(drawer_motion.velocity)>.0001f))||(drag.down&&drag.moved&&drag.owner!=3)){
-        float d=clamp(drawer_motion.value,-1,1);int i=d>0||(d==0&&drawer_motion.target>0);
+        float d=clamp(drawer_motion.value,-1.4f,1.4f);int i=d>0||(d==0&&drawer_motion.target>0);
         objects[0]=home[display_index?1:0];xy[0]=xy[1]=0;
         objects[1]=drawer_content[i];xy[2]=0;xy[3]=(int)lroundf(i?360*(1-d):-360*(1+d));n=2;
     }else {
-        float v=clamp(display_motion.value,0,1);objects[0]=home[0];objects[1]=home[1];
+        float v=clamp(display_motion.value,-.4f,1.4f);objects[0]=home[0];objects[1]=home[1];
         xy[0]=(int)lroundf(-360*v);xy[1]=0;xy[2]=(int)lroundf(360*(1-v));xy[3]=0;n=2;
     }
     for(unsigned i=0;i<n;i++)ui_transition_cache_request(objects[i]);
@@ -372,8 +378,8 @@ static void layout(void){
         transition_input(true,owner);return;
     }
     transition_input(false,99);
-    float x=clamp(display_motion.value,0,1);lv_obj_set_x(home[0],(int)lroundf(-360*x));lv_obj_set_x(home[1],(int)lroundf(360*(1-x)));
-    float d=clamp(drawer_motion.value,-1,1);shown(drawers[0],d<0);shown(drawers[1],d>0);
+    float x=clamp(display_motion.value,-.4f,1.4f);lv_obj_set_x(home[0],(int)lroundf(-360*x));lv_obj_set_x(home[1],(int)lroundf(360*(1-x)));
+    float d=clamp(drawer_motion.value,-1.4f,1.4f);shown(drawers[0],d<0);shown(drawers[1],d>0);
     lv_obj_set_y(drawers[0],(int)lroundf(-360*(1+d)));lv_obj_set_y(drawers[1],(int)lroundf(360*(1-d)));
     if(detail_from)lv_obj_set_x(detail_from,(int)lroundf(-detail_direction*(connection_local?250:360)*detail_motion.value));
     if(detail_to)lv_obj_set_x(detail_to,(int)lroundf(detail_direction*(connection_local?250:360)*(1-detail_motion.value)));
@@ -451,8 +457,8 @@ static void drag_event(lv_event_t *e){
         uint32_t elapsed=now-drag.time;
         if(elapsed>100)drag.velocity=0;
         if(drag.moved&&drag.owner!=0){
-            if(drag.owner==3){display_motion.value=clamp(drag.base-dx/360.f,0,1);layout();}
-            else {drawer_motion.value=clamp(drag.base-dy/360.f,drag.owner<0?-1:0,drag.owner<0?0:1);layout();}
+            if(drag.owner==3){display_motion.value=rubber(drag.base-dx/360.f,0,1);layout();}
+            else {drawer_motion.value=rubber(drag.base-dy/360.f,drag.owner<0?-1:0,drag.owner<0?0:1);layout();}
             if(elapsed)drag.velocity=.6f*drag.velocity+.4f*((drag.owner==3?-(p.x-drag.last_x)/360.f:-(p.y-drag.last_y)/360.f)*1000.f/elapsed);
         }
         drag.last_x=p.x;drag.last_y=p.y;drag.time=now;
