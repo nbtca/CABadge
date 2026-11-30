@@ -263,11 +263,15 @@ static void ble_connect(lv_event_t *e){
     if(ble_actions.connect)ble_actions.connect(&ble_info.devices[i]);
     else badge_ui_ble_message("离线预览，连接需在实板运行");
 }
+static void ble_forget(lv_event_t *e){
+    (void)e;if(ble_actions.forget){ble_actions.forget();badge_ui_ble_message("已清除配对，请在 iPhone 上忽略此设备");}
+}
 static void ble_disconnect(lv_event_t *e){
     if(ble_actions.disconnect)ble_actions.disconnect((bool)(intptr_t)lv_event_get_user_data(e));
     else badge_ui_ble_message("离线预览，断开需在实板运行");
 }
 static bool ble_visual_equal(const badge_ble_info_t *a,const badge_ble_info_t *b){
+    if(a->bonds!=b->bonds||a->encrypted!=b->encrypted||a->time_synced!=b->time_synced)return false;
     if(a->enabled!=b->enabled||a->advertising!=b->advertising||a->scanning!=b->scanning||a->connecting!=b->connecting||a->inbound!=b->inbound||a->outbound!=b->outbound||a->error!=b->error||a->count!=b->count)return false;
     if(strcmp(a->inbound_address,b->inbound_address)||strcmp(a->outbound_address,b->outbound_address)||strcmp(a->outbound_name,b->outbound_name))return false;
     if(a->heart_rate.status!=b->heart_rate.status||strcmp(a->heart_rate.device_name,b->heart_rate.device_name))return false;
@@ -312,8 +316,12 @@ static void ble_render(void){
             lv_obj_t *row=button(ble_list,ble_info.inbound_address,0,y,256,44,NULL);
             lv_obj_set_style_bg_color(row,lv_color_hex(UI_SELECTED),0);
             lv_obj_add_event_cb(row,ble_disconnect,LV_EVENT_CLICKED,(void*)0);y+=50;
-            label(ble_list,"已连接 · 点按断开",10,y,236,&font14,UI_MUTED);y+=26;
-        }else {label(ble_list,"等待手机连接",10,y,236,&font14,UI_MUTED);y+=30;}
+            label(ble_list,ble_info.time_synced?"已配对 · 时间已同步 · 点按断开":ble_info.encrypted?"已配对 · 点按断开":"已连接 · 点按断开",10,y,236,&font14,UI_MUTED);y+=26;
+        }else {label(ble_list,ble_info.bonds?"等待已配对的手机回连":"在 iPhone 设置的蓝牙中点按 CABadge",10,y,236,&font14,UI_MUTED);y+=30;}
+        if(ble_info.bonds){
+            char text[40];snprintf(text,sizeof(text),"忘记 %d 台已配对设备",ble_info.bonds);
+            button(ble_list,text,0,y,256,44,ble_forget);y+=52;
+        }
         if(ble_info.outbound&&ble_info.heart_rate.status==BADGE_HR_IDLE){
             label(ble_list,"本机连接的设备 · 点按断开",10,y,236,&font14,UI_MUTED);y+=26;
             lv_obj_t *row=button(ble_list,*ble_info.outbound_name?ble_info.outbound_name:ble_info.outbound_address,0,y,256,44,NULL);

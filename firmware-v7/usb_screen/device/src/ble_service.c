@@ -9,6 +9,11 @@
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
 #include "host/ble_hs.h"
+#include "host/ble_sm.h"
+#include "host/ble_store.h"
+#include "ui/cts_time.h"
+#include "ui/timetiles.h"
+#include <sys/time.h>
 #include "services/gap/ble_svc_gap.h"
 #include "services/gatt/ble_svc_gatt.h"
 #include "freertos/FreeRTOS.h"
@@ -39,6 +44,13 @@ static const ble_uuid16_t hr_service_uuid=BLE_UUID16_INIT(0x180d);
 static const ble_uuid128_t service_uuid=BLE_UUID128_INIT(1,0,0,0,0,0,0,0x80,0,0x40,0x42,0x41,0x43,0x54,0x42,0x4e);
 static const ble_uuid128_t status_uuid=BLE_UUID128_INIT(2,0,0,0,0,0,0,0x80,0,0x40,0x42,0x41,0x43,0x54,0x42,0x4e);
 static const ble_uuid128_t control_uuid=BLE_UUID128_INIT(3,0,0,0,0,0,0,0x80,0,0x40,0x42,0x41,0x43,0x54,0x42,0x4e);
+/* Soliciting ANCS is what lists an accessory under iPhone Settings > Bluetooth. */
+static const ble_uuid128_t ancs_uuid=BLE_UUID128_INIT(0xd0,0x00,0x2d,0x12,0x1e,0x4b,0x0f,0xa4,0x99,0x4e,0xce,0xb5,0x31,0xf4,0x05,0x79);
+static const ble_uuid16_t cts_uuid=BLE_UUID16_INIT(0x1805),current_time_uuid=BLE_UUID16_INIT(0x2a2b),local_info_uuid=BLE_UUID16_INIT(0x2a0f);
+static uint16_t pairing_conn=BLE_HS_CONN_HANDLE_NONE,cts_start,cts_end;
+static int cts_zone=INT_MIN;
+static struct {int64_t local_ms,at_us;int zone;bool fresh;} cts_pending;
+void ble_store_config_init(void);
 static int gatt_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt *ctx,void *arg){
     (void)attr;int kind=(int)(intptr_t)arg;
     if(conn!=incoming)return BLE_ATT_ERR_INSUFFICIENT_AUTHOR;
@@ -70,7 +82,7 @@ static void notify_status(struct ble_npl_event *event){
     }
 }
 void ble_service_status_changed(void){if(initialized)ble_npl_eventq_put(nimble_port_get_dflt_eventq(),&notify_event);}
-enum { ENABLE=1,SCAN,CONNECT,DISCONNECT };
+enum { ENABLE=1,SCAN,CONNECT,DISCONNECT,CONFIRM,FORGET };
 typedef struct {int kind;bool flag;badge_ble_device_t device;} command_t;
 static void advertise(void);
 static int gap_event(struct ble_gap_event *event,void *arg);
@@ -203,13 +215,39 @@ static void advertise(void){
     if(!synchronized||!info.enabled||incoming!=BLE_HS_CONN_HANDLE_NONE)return;
     if(ble_gap_adv_active()){info.advertising=true;return;}
     const char *name="CABadge";
+    /* iOS Settings lists only accessories it recognises; the HID service and appearance qualify. */
+    static const ble_uuid16_t hid=BLE_UUID16_INIT(0x1812);
     struct ble_hs_adv_fields fields={.flags=BLE_HS_ADV_F_DISC_GEN|BLE_HS_ADV_F_BREDR_UNSUP,
-        .name=(const uint8_t*)name,.name_len=strlen(name),.name_is_complete=1,
+        .uuids16=&hid,.num_uuids16=1,.uuids16_is_complete=0,.appearance=0x03C0,.appearance_is_present=1,
+        .sol_uuids128=&ancs_uuid,.sol_num_uuids128=1};
+    struct ble_hs_adv_fields response={.name=(const uint8_t*)name,.name_len=strlen(name),.name_is_complete=1,
         .uuids128=(ble_uuid128_t*)&service_uuid,.num_uuids128=1,.uuids128_is_complete=1};
     struct ble_gap_adv_params params={.conn_mode=BLE_GAP_CONN_MODE_UND,.disc_mode=BLE_GAP_DISC_MODE_GEN};
     int rc=ble_gap_adv_set_fields(&fields);
+    if(!rc)rc=ble_gap_adv_rsp_set_fields(&response);
     if(!rc)rc=ble_gap_adv_start(address_type,NULL,BLE_HS_FOREVER,&params,gap_event,NULL);
     info.advertising=rc==0;if(rc)info.error=rc;
+}
+static void count_bonds(void){int n=0;ble_store_util_count(BLE_STORE_OBJ_TYPE_PEER_SEC,&n);info.bonds=n;}
+static int cts_time(uint16_t conn,const struct ble_gatt_error *error,struct ble_gatt_attr *attr,void *arg){
+    (void)conn;(void)arg;uint8_t data[10];uint16_t n=0;int64_t local;
+    if(error->status||!attr||ble_hs_mbuf_to_flat(attr->om,data,sizeof(data),&n)||!cts_local_ms(data,n,&local))return 0;
+    portENTER_CRITICAL(&hr_guard);
+    cts_pending=(typeof(cts_pending)){.local_ms=local,.at_us=esp_timer_get_time(),.zone=cts_zone,.fresh=true};
+    portEXIT_CRITICAL(&hr_guard);
+    return 0;
+}
+static int cts_local(uint16_t conn,const struct ble_gatt_error *error,struct ble_gatt_attr *attr,void *arg){
+    (void)arg;uint8_t data[2];uint16_t n=0;
+    if(!error->status&&attr){if(!ble_hs_mbuf_to_flat(attr->om,data,sizeof(data),&n))cts_zone=cts_zone_minutes(data,n);return 0;}
+    ble_gattc_read_by_uuid(conn,cts_start,cts_end,&current_time_uuid.u,cts_time,NULL);
+    return 0;
+}
+static int cts_service(uint16_t conn,const struct ble_gatt_error *error,const struct ble_gatt_svc *svc,void *arg){
+    (void)arg;
+    if(!error->status&&svc){cts_start=svc->start_handle;cts_end=svc->end_handle;return 0;}
+    if(cts_start){cts_zone=INT_MIN;ble_gattc_read_by_uuid(conn,cts_start,cts_end,&local_info_uuid.u,cts_local,NULL);}
+    return 0;
 }
 static int gap_event(struct ble_gap_event *event,void *arg){
     bool central=arg==(void*)1;
@@ -235,6 +273,7 @@ static int gap_event(struct ble_gap_event *event,void *arg){
             if(ble_gap_conn_find(handle,&desc)==0)address(central?info.outbound_address:info.inbound_address,desc.peer_id_addr.val);
             info.error=0;
             if(!info.enabled)ble_gap_terminate(handle,BLE_ERR_REM_USER_CONN_TERM);
+            else if(!central)ble_gap_security_initiate(handle);
             else if(central&&hr_wanted){
                 info.heart_rate.status=BADGE_HR_DISCOVERING;
                 int rc=ble_gattc_disc_svc_by_uuid(handle,&hr_service_uuid.u,hr_service,(void*)(uintptr_t)hr_generation);
@@ -247,7 +286,8 @@ static int gap_event(struct ble_gap_event *event,void *arg){
     case BLE_GAP_EVENT_DISCONNECT:
         management_ble_disconnect(event->disconnect.conn.conn_handle);
         if(event->disconnect.conn.conn_handle==incoming)subscribed=false;
-        if(event->disconnect.conn.conn_handle==incoming){incoming=BLE_HS_CONN_HANDLE_NONE;info.inbound_address[0]=0;}
+        if(event->disconnect.conn.conn_handle==incoming){incoming=BLE_HS_CONN_HANDLE_NONE;info.inbound_address[0]=0;info.encrypted=info.time_synced=false;}
+        if(event->disconnect.conn.conn_handle==pairing_conn){pairing_conn=BLE_HS_CONN_HANDLE_NONE;info.passkey=0;}
         if(event->disconnect.conn.conn_handle==outgoing){
             outgoing=BLE_HS_CONN_HANDLE_NONE;info.outbound_address[0]=info.outbound_name[0]=0;
             hr_generation++;hr_value=0;
@@ -256,6 +296,22 @@ static int gap_event(struct ble_gap_event *event,void *arg){
         info.error=0;advertise();break;
     case BLE_GAP_EVENT_ADV_COMPLETE:
         info.advertising=false;advertise();break;
+    case BLE_GAP_EVENT_PASSKEY_ACTION:
+        if(event->passkey.params.action!=BLE_SM_IOACT_NUMCMP)return 0;
+        pairing_conn=event->passkey.conn_handle;info.passkey=event->passkey.params.numcmp?event->passkey.params.numcmp:1000000;
+        break;
+    case BLE_GAP_EVENT_ENC_CHANGE:
+        if(event->enc_change.conn_handle==pairing_conn){pairing_conn=BLE_HS_CONN_HANDLE_NONE;info.passkey=0;}
+        if(event->enc_change.conn_handle!=incoming)return 0;
+        info.encrypted=event->enc_change.status==0;count_bonds();
+        if(info.encrypted){cts_start=cts_end=0;ble_gattc_disc_svc_by_uuid(incoming,&cts_uuid.u,cts_service,NULL);}
+        break;
+    case BLE_GAP_EVENT_REPEAT_PAIRING:{
+        /* The phone forgot this badge: drop the stale bond so pairing can start again. */
+        struct ble_gap_conn_desc desc;
+        if(!ble_gap_conn_find(event->repeat_pairing.conn_handle,&desc))ble_store_util_delete_peer(&desc.peer_id_addr);
+        return BLE_GAP_REPEAT_PAIRING_RETRY;
+    }
     case BLE_GAP_EVENT_NOTIFY_RX:
         if(event->notify_rx.conn_handle!=outgoing||event->notify_rx.attr_handle!=hr_value||!hr_wanted)return 0;
         {
@@ -292,6 +348,15 @@ static void apply_control(struct ble_npl_event *event){
             uint16_t handle=command.flag?outgoing:incoming;
             if(command.flag){hr_stop();if(info.connecting)ble_gap_conn_cancel();}
             if(handle!=BLE_HS_CONN_HANDLE_NONE)rc=ble_gap_terminate(handle,BLE_ERR_REM_USER_CONN_TERM);
+        }else if(command.kind==CONFIRM){
+            if(pairing_conn!=BLE_HS_CONN_HANDLE_NONE){
+                struct ble_sm_io io={.action=BLE_SM_IOACT_NUMCMP,.numcmp_accept=command.flag};
+                rc=ble_sm_inject_io(pairing_conn,&io);
+            }
+            info.passkey=0;
+        }else if(command.kind==FORGET){
+            if(incoming!=BLE_HS_CONN_HANDLE_NONE)ble_gap_terminate(incoming,BLE_ERR_REM_USER_CONN_TERM);
+            rc=ble_store_clear();count_bonds();
         }else if(!info.enabled||!synchronized)rc=BLE_HS_EDISABLED;
         else if(command.kind==SCAN){
             if(info.connecting||info.scanning)rc=BLE_HS_EBUSY;
@@ -325,8 +390,11 @@ static void enable(bool on){if(!on)management_close();request((command_t){.kind=
 static void scan(void){request((command_t){.kind=SCAN});}
 static void connect_device(const badge_ble_device_t *device){request((command_t){.kind=CONNECT,.device=*device});}
 static void disconnect(bool outgoing_link){request((command_t){.kind=DISCONNECT,.flag=outgoing_link});}
+static void confirm(bool accept){request((command_t){.kind=CONFIRM,.flag=accept});}
+static void forget(void){request((command_t){.kind=FORGET});}
 static void synced(void){
     synchronized=ble_hs_id_infer_auto(0,&address_type)==0;
+    count_bonds();
     if(synchronized){advertise();if(hr_wanted)hr_schedule_retry();}else info.error=BLE_HS_EUNKNOWN;publish();
 }
 static void reset(int reason){
@@ -334,16 +402,19 @@ static void reset(int reason){
     synchronized=false;incoming=outgoing=BLE_HS_CONN_HANDLE_NONE;
     hr_generation++;hr_value=0;info.heart_rate.has_measurement=false;ble_npl_callout_stop(&hr_retry);
     if(hr_wanted)info.heart_rate.status=BADGE_HR_RECONNECTING;
-    info.advertising=info.scanning=info.connecting=false;info.error=reason?reason:BLE_HS_EUNKNOWN;publish();
+    info.advertising=info.scanning=info.connecting=info.encrypted=info.time_synced=false;
+    pairing_conn=BLE_HS_CONN_HANDLE_NONE;info.passkey=0;
+    info.error=reason?reason:BLE_HS_EUNKNOWN;publish();
 }
 static void host_task(void *arg){(void)arg;nimble_port_run();nimble_port_freertos_deinit();}
 void ble_service_init(badge_state_t *value){
     state=value;state->ble_connected=-1;
-    const badge_ble_actions_t actions={.enable=enable,.scan=scan,.connect=connect_device,.disconnect=disconnect};badge_ui_ble_bind(&actions);
+    const badge_ble_actions_t actions={.enable=enable,.scan=scan,.connect=connect_device,.disconnect=disconnect,.confirm=confirm,.forget=forget};badge_ui_ble_bind(&actions);
     updates=xQueueCreate(1,sizeof(info));commands=xQueueCreate(8,sizeof(command_t));
     int rc=updates&&commands?nimble_port_init():ESP_ERR_NO_MEM;
     if(rc){info.enabled=false;info.error=rc;observed=info;badge_ui_ble_update(&info);return;}
     ble_svc_gap_init();ble_svc_gatt_init();
+    ble_svc_gap_device_appearance_set(0x03C0);
     if(ble_svc_gap_device_name_set("CABadge")!=0||ble_gatts_count_cfg(services)||ble_gatts_add_svcs(services)){
         nimble_port_deinit();info.error=BLE_HS_EUNKNOWN;badge_ui_ble_update(&info);return;
     }
@@ -352,7 +423,12 @@ void ble_service_init(badge_state_t *value){
     if(ble_npl_callout_init(&hr_retry,nimble_port_get_dflt_eventq(),hr_reconnect,NULL)){
         nimble_port_deinit();info.enabled=false;info.error=ESP_ERR_NO_MEM;observed=info;badge_ui_ble_update(&info);return;
     }
-    ble_hs_cfg.sync_cb=synced;ble_hs_cfg.reset_cb=reset;
+    ble_hs_cfg.sync_cb=synced;ble_hs_cfg.reset_cb=reset;ble_hs_cfg.store_status_cb=ble_store_util_status_rr;
+    /* Numeric comparison: the badge shows six digits and the user confirms them on both screens. */
+    ble_hs_cfg.sm_io_cap=BLE_HS_IO_DISPLAY_YESNO;ble_hs_cfg.sm_bonding=1;ble_hs_cfg.sm_mitm=1;ble_hs_cfg.sm_sc=1;
+    /* iPhones use resolvable private addresses, so the identity key is needed to recognise them later. */
+    ble_hs_cfg.sm_our_key_dist=ble_hs_cfg.sm_their_key_dist=BLE_SM_PAIR_KEY_DIST_ENC|BLE_SM_PAIR_KEY_DIST_ID;
+    ble_store_config_init();
     initialized=true;nimble_port_freertos_init(host_task);
 }
 void ble_service_poll(void){
@@ -362,12 +438,20 @@ void ble_service_poll(void){
         refresh=observed.enabled!=current.enabled||observed.advertising!=current.advertising||
             observed.scanning!=current.scanning||observed.connecting!=current.connecting||
             observed.inbound!=current.inbound||observed.outbound!=current.outbound||observed.error!=current.error;
+        current.time_synced=current.inbound&&observed.time_synced;
         observed=current;
         state->ble_connected=current.inbound||current.outbound?1:current.error?-1:0;
         changed=true;
     }
     bool stale=!badge_hr_fresh(&observed.heart_rate,(uint32_t)(esp_timer_get_time()/1000));
     if(observed.heart_rate.stale!=stale){observed.heart_rate.stale=stale;changed=true;}
+    static uint32_t shown_passkey;
+    if(observed.passkey!=shown_passkey){shown_passkey=observed.passkey;badge_ui_pairing(shown_passkey,confirm);}
+    portENTER_CRITICAL(&hr_guard);typeof(cts_pending) clock=cts_pending;cts_pending.fresh=false;portEXIT_CRITICAL(&hr_guard);
+    if(clock.fresh&&timetiles_set_clock(clock.local_ms+(esp_timer_get_time()-clock.at_us)/1000,clock.zone)){
+        static bool told;if(!told){told=true;badge_ui_notice("已同步手机时间");}
+        observed.time_synced=true;changed=true;
+    }
     if(changed)badge_ui_ble_update(&observed);
     if(refresh)badge_ui_refresh();
 }

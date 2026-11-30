@@ -142,6 +142,13 @@ static bool set_clock(uint64_t ms){
     struct timeval tv={.tv_sec=(time_t)(ms/1000),.tv_usec=(ms%1000)*1000};
     return settimeofday(&tv,NULL)==0;
 }
+bool timetiles_set_clock(int64_t local_ms,int zone){
+    if(!initialized)return false;
+    if(zone>=-720&&zone<=840&&zone!=core.timezone_minutes){core.timezone_minutes=zone;core.revision++;}
+    if(!set_clock((uint64_t)(local_ms-(int64_t)core.timezone_minutes*60000)))return false;
+    for(int i=0;i<6;i++)core.alarms[i].wall_deadline_ms=0;
+    core.revision++;return true;
+}
 static void manual_clock(void){
     int y=date[0]-(date[1]<=2),era=y/400;unsigned yoe=y-era*400;
     unsigned month=date[1]+(date[1]>2?-3:9),doy=(153*month+2)/5+date[2]-1;

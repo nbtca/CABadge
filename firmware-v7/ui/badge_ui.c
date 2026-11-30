@@ -411,6 +411,26 @@ static void tick(lv_timer_t *t){
     if(status_until&&(int32_t)(now-status_until)>=0&&!drag.down){status_until=0;shown(status,false);}
     connection_cache_poll();
 }
+/* Pairing sheet: a full disc above every page, so the code is never hidden behind a panel. */
+static lv_obj_t *pairing,*pairing_code;
+static void (*pairing_answer)(bool);
+static void pairing_clicked(lv_event_t *e){
+    bool accept=(bool)(intptr_t)lv_event_get_user_data(e);void (*answer)(bool)=pairing_answer;
+    pairing_answer=NULL;shown(pairing,false);if(answer)answer(accept);
+}
+void badge_ui_pairing(uint32_t passkey,void (*answer)(bool)){
+    if(!passkey){pairing_answer=NULL;if(pairing)shown(pairing,false);return;}
+    if(!pairing){
+        pairing=box(lv_layer_top(),0,0,360,360,UI_BG,LV_RADIUS_CIRCLE);lv_obj_add_flag(pairing,LV_OBJ_FLAG_CLICKABLE);
+        center(pairing,"蓝牙配对",80,70,200,&font24,UI_TEXT);
+        pairing_code=center(pairing,"",40,122,280,&font56,UI_ACCENT);
+        center(pairing,"确认手机上显示相同的数字",50,204,260,&font18,UI_MUTED);
+        button(pairing,"取消",72,256,102,52,pairing_clicked,0);
+        primary(button(pairing,"配对",186,256,102,52,pairing_clicked,1));
+    }
+    char text[8];snprintf(text,sizeof(text),"%06lu",(unsigned long)(passkey%1000000));lv_label_set_text(pairing_code,text);
+    pairing_answer=answer;badge_ui_sleep(false);shown(pairing,true);lv_obj_move_foreground(pairing);
+}
 void badge_ui_notice(const char *m){if(!toast)return;lv_label_set_text(lv_obj_get_child(toast,0),m);shown(toast,true);lv_obj_move_foreground(toast);toast_until=lv_tick_get()+2200;wallpaper_playback();}
 static void commit_gallery(int to){
     applied_until=0;int direction=to>selection?1:to<selection?-1:0;
