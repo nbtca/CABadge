@@ -26,7 +26,7 @@ static lv_obj_t *root,*home[2],*photo,*menu_photo,*drawers[2],*details[5];
 static lv_obj_t *gallery,*drawer_content[2];
 static lv_obj_t *tiles[3],*tile_images[3],*wall_title,*apply_button,*delete_button,*toast,*status;
 static lv_obj_t *wifi_text,*ble_text,*battery_body,*battery_fill,*battery_tip,*battery_unknown,*sliders[2],*brightness_text[2],*reduced;
-static lv_obj_t *dimmer,*sleep_cover,*transition_input_layer;
+static lv_obj_t *dimmer,*sleep_cover,*progress_rim,*transition_input_layer;
 static int transition_input_owner;
 static void transition_input(bool active,int owner);
 static lv_obj_t *perf_switch,*perf_label,*storage_total,*storage_free;
@@ -642,6 +642,14 @@ void badge_ui_create(lv_obj_t *parent,badge_state_t *state,void (*save)(void)){
     shown(dimmer,false); /* Real LED PWM controls brightness; no extra full-screen alpha pass. */
 #endif
     toast=box(root,75,265,210,55,UI_TEXT,19);center(toast,"",12,14,186,&font14,0xFFFFFF);shown(toast,false);
+    enum { PROGRESS_RADIUS=172 };
+    progress_rim=lv_arc_create(root);lv_obj_set_pos(progress_rim,180-PROGRESS_RADIUS,180-PROGRESS_RADIUS);lv_obj_set_size(progress_rim,2*PROGRESS_RADIUS,2*PROGRESS_RADIUS);
+    lv_arc_set_rotation(progress_rim,270);lv_arc_set_bg_angles(progress_rim,0,360);lv_arc_set_range(progress_rim,0,1000);
+    lv_obj_remove_flag(progress_rim,LV_OBJ_FLAG_CLICKABLE);lv_obj_set_style_opa(progress_rim,0,LV_PART_KNOB);lv_obj_set_style_bg_opa(progress_rim,0,0);
+    for(int part=0;part<2;part++){lv_style_selector_t sel=part?LV_PART_INDICATOR:LV_PART_MAIN;
+        lv_obj_set_style_arc_width(progress_rim,4,sel);lv_obj_set_style_arc_rounded(progress_rim,part,sel);
+        lv_obj_set_style_arc_color(progress_rim,lv_color_hex(part?UI_ACCENT:UI_LINE),sel);lv_obj_set_style_arc_opa(progress_rim,part?255:120,sel);}
+    lv_obj_add_flag(progress_rim,LV_OBJ_FLAG_HIDDEN);
     perf_label=center(lv_layer_top(),"UI -- | LCD --",88,312,184,&font14,0xFFFFFF);
     lv_obj_set_style_bg_color(perf_label,lv_color_hex(UI_TEXT),0);lv_obj_set_style_bg_opa(perf_label,255,0);
     lv_obj_set_style_radius(perf_label,5,0);badge_ui_perf_enable(false);
@@ -877,6 +885,13 @@ void badge_ui_probe_restore(int page){
     target(&detail_motion,1,false);lv_obj_stop_scroll_anim(gallery);gallery_layout();layout();badge_ui_page(page,false);
 }
 
+/* One rim arc for anything long-running; it draws clockwise from 12 o'clock, like a watch hand. */
+void badge_ui_progress(int permille){
+    if(!progress_rim)return;
+    bool show=permille>=0&&!sleeping;
+    if(show==lv_obj_has_flag(progress_rim,LV_OBJ_FLAG_HIDDEN)){if(show){lv_obj_remove_flag(progress_rim,LV_OBJ_FLAG_HIDDEN);lv_obj_move_foreground(progress_rim);}else lv_obj_add_flag(progress_rim,LV_OBJ_FLAG_HIDDEN);}
+    if(show&&lv_arc_get_value(progress_rim)!=permille)lv_arc_set_value(progress_rim,permille);
+}
 void badge_ui_storage(uint32_t total_bytes,uint32_t available_bytes,unsigned free_slots,bool valid){
     if(!storage_total||!storage_free)return;
     char total[48],available[80];

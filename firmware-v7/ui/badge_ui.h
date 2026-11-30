@@ -141,3 +141,5 @@ bool badge_ui_direct_panel(lv_obj_t *panel,int x);
 void badge_ui_direct_panel_end(void);
 
 void badge_ui_storage(uint32_t total_bytes,uint32_t available_bytes,unsigned free_slots,bool valid);
+/* Rim progress for long transfers: permille 0..1000, or -1 to hide. */
+void badge_ui_progress(int permille);
