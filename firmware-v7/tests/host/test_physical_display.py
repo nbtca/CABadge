@@ -5,8 +5,11 @@ from host_support import ROOT, BUILD_ROOT, TEST_TEMP, ZIG
 from pathlib import Path
 import os,re,subprocess
 root = ROOT
-source=(root/'usb_screen/device/src/physical_display.c').read_text(encoding='utf-8')
-source+='\n'+(root/'usb_screen/device/src/backlight_curve.h').read_text(encoding='utf-8').replace('static inline','static')
+device_src=root/'usb_screen/device/src'
+source=(device_src/'physical_display.c').read_text(encoding='utf-8')
+source+='\n'+(device_src/'backlight_curve.h').read_text(encoding='utf-8').replace('static inline','static')
+header=(device_src/'physical_display.h').read_text(encoding='utf-8')
+touch_periods=re.search(r'enum \{ PHYSICAL_TOUCH_IDLE_MS[^}]+\};',header).group()
 names=('owned_refresh','backlight_duty','touch_decode','physical_touch_read','color_done','physical_display_draw','physical_display_complete','physical_display_wait')
 functions='\n'.join(re.search(r'(?:static )?(?:void|bool|unsigned|esp_err_t)(?: IRAM_ATTR)? '+n+r'\(.*?\n}',source,re.S).group() for n in names)
 unit=(TEST_TEMP/'adapter_contract.c')
@@ -40,7 +43,7 @@ static uint8_t block_a[11520],block_b[11520],reference[259200];
 static uint8_t *staging[2]={block_a,block_b};
 static const uint8_t *inflight;static int inflight_y,inflight_rows;
 static bool color_done(esp_lcd_panel_io_handle_t,esp_lcd_panel_io_event_data_t*,void*);
-typedef struct {bool paused;} lv_timer_t;
+typedef struct {bool paused;uint32_t period;unsigned period_updates;} lv_timer_t;
 static int refresh_calls;
 static void fake_refresh(lv_timer_t *t){(void)t;refresh_calls++;}
 static void (*adapter_refresh)(lv_timer_t*)=fake_refresh;
@@ -61,7 +64,10 @@ static esp_err_t esp_lcd_panel_io_tx_param(void *p,int cmd,const void *data,size
  (void)p;assert(cmd==-1&&!data&&!n);drained++;
  if(inflight){assert(!memcmp(inflight,reference+inflight_y*720,inflight_rows*720));inflight=NULL;color_done(NULL,NULL,NULL);}return 0;
 }
-typedef struct {int dummy;} lv_indev_t;
+''' + touch_periods + r'''
+typedef struct {lv_timer_t read_timer;} lv_indev_t;
+static lv_timer_t *lv_indev_get_read_timer(lv_indev_t *i){return &i->read_timer;}
+static void lv_timer_set_period(lv_timer_t *t,uint32_t period){t->period=period;t->period_updates++;}
 typedef struct {struct {int x,y;} point;int state;} lv_indev_data_t;
 #define LV_INDEV_STATE_PRESSED 1
 #define LV_INDEV_STATE_RELEASED 0
@@ -94,14 +100,34 @@ int main(void){
  for(int i=10;i<=100;i++){assert(backlight_duty(i,true)==0);if(i>10)assert(backlight_duty(i,false)>backlight_duty(i-1,false));}
  int x=12,y=13;uint8_t raw[]={0,1,1,103,1,103};assert(touch_decode(raw,&x,&y)&&x==359&&y==359);
  raw[3]=104;assert(!touch_decode(raw,&x,&y)&&x==359);raw[3]=0;raw[1]=0;assert(!touch_decode(raw,&x,&y));
- lv_indev_t indev={0};lv_indev_data_t input={0};
- memcpy(touch_raw,(uint8_t[]){0,1,0,100,0,120},6);fake_time+=20000;
- physical_touch_read(&indev,&input);assert(input.state==1&&input.point.x==100&&resets==0);
- touch_error=7;fake_time+=20000;physical_touch_read(&indev,&input);assert(input.state==0&&resets==1&&waits==1);
- touch_error=0;touch_raw[1]=0;fake_time+=20000;physical_touch_read(&indev,&input);assert(input.state==0&&resets==1);
- touch_raw[1]=1;touch_raw[2]=1;touch_raw[3]=104;fake_time+=20000;physical_touch_read(&indev,&input);assert(input.state==0&&resets==2&&waits==2);
+ lv_indev_t indev={.read_timer={.period=PHYSICAL_TOUCH_IDLE_MS}};
+ lv_indev_data_t input={0};
+ memcpy(touch_raw,(uint8_t[]){0,1,0,100,0,120},6);
+ physical_touch_read(&indev,&input);
+ assert(input.state==LV_INDEV_STATE_PRESSED&&input.point.x==100&&resets==0);
+ assert(indev.read_timer.period==8&&indev.read_timer.period_updates==1);
+ touch_raw[3]=105;
+ physical_touch_read(&indev,&input);
+ assert(input.state==LV_INDEV_STATE_PRESSED&&input.point.x==105&&indev.read_timer.period_updates==1);
+ touch_raw[1]=0;
+ physical_touch_read(&indev,&input);
+ assert(input.state==LV_INDEV_STATE_RELEASED&&resets==0);
+ assert(indev.read_timer.period==16&&indev.read_timer.period_updates==2);
+ physical_touch_read(&indev,&input);
+ assert(indev.read_timer.period_updates==2);
 
- puts("Shared staging bytes/lifetime, single final completion, ownership, error drain, touch cancellation, brightness PASS");
+ touch_raw[1]=1;
+ physical_touch_read(&indev,&input);
+ assert(indev.read_timer.period==8&&indev.read_timer.period_updates==3);
+ touch_error=7;
+ physical_touch_read(&indev,&input);
+ assert(input.state==LV_INDEV_STATE_RELEASED&&resets==1&&waits==1);
+ assert(indev.read_timer.period==16&&indev.read_timer.period_updates==4);
+ touch_error=0;touch_raw[2]=1;touch_raw[3]=104;
+ physical_touch_read(&indev,&input);
+ assert(input.state==LV_INDEV_STATE_RELEASED&&resets==2&&waits==2&&indev.read_timer.period_updates==4);
+
+ puts("Shared staging bytes/lifetime, single final completion, ownership, error drain, touch polling and cancellation, brightness PASS");
 }
 ''',encoding='utf-8')
 env=os.environ.copy();env.update(TEMP=str(TEST_TEMP),TMP=str(TEST_TEMP),ZIG_GLOBAL_CACHE_DIR=str(BUILD_ROOT/'zig-cache'),ZIG_LOCAL_CACHE_DIR=str(TEST_TEMP/'zig-local'))
