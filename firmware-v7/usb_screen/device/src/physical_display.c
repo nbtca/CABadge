@@ -197,18 +197,20 @@ void physical_touch_init(void){
     touch_ok=i2c_master_transmit(touch,awake,sizeof(awake),20)==ESP_OK;
 }
 void physical_touch_read(lv_indev_t *indev,lv_indev_data_t *data){
-    (void)indev;static int x,y;static bool down;static int64_t last;
-    int64_t now=esp_timer_get_time();
-    /* ponytail: bounded 50 Hz polling; use IRQ scheduling if power/latency measurements require it. */
-    if(touch_ok&&now-last>=20000){
-        last=now;uint8_t reg=0x01,raw[6];
+    static int x,y;
+    static bool down;
+    if(touch_ok){
+        uint8_t reg=0x01,raw[6];
         esp_err_t rc=i2c_master_transmit_receive(touch,&reg,1,raw,sizeof(raw),20);
         bool valid=rc==ESP_OK&&touch_decode(raw,&x,&y);
         if(rc!=ESP_OK||((raw[1]&15)&&!valid)){
-            /* A lost sample cancels the contact; it is not a tap or fling. */
             lv_indev_reset(indev,NULL);lv_indev_wait_release(indev);
         }
-        down=valid;
+        if(valid!=down){
+            lv_timer_set_period(lv_indev_get_read_timer(indev),
+                                valid?PHYSICAL_TOUCH_ACTIVE_MS:PHYSICAL_TOUCH_IDLE_MS);
+            down=valid;
+        }
     }
     data->point.x=x;data->point.y=y;data->state=down?LV_INDEV_STATE_PRESSED:LV_INDEV_STATE_RELEASED;
 }

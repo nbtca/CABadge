@@ -87,13 +87,14 @@ static bool detail_cache_begin(lv_obj_t *from,lv_obj_t *to){
 }
 typedef struct {bool down,moved;int owner,x,y,last_x,last_y;uint32_t time;float base,velocity;} drag_t;
 static drag_t drag;
+enum { DRAG_START_PX=6 };
 /* Shared by clickable controls; dragging a button must not activate it on release. */
 void badge_ui_click_guard(lv_event_t *e){
     static lv_point_t origin;static bool consumed;
     lv_indev_t *in=lv_indev_active();if(!in)return;
     lv_event_code_t code=lv_event_get_code(e);lv_point_t p;lv_indev_get_point(in,&p);
     if(code==LV_EVENT_PRESSED){origin=p;consumed=badge_ui_transition_active();}
-    else if(code==LV_EVENT_PRESSING&&(abs(p.x-origin.x)>10||abs(p.y-origin.y)>10))consumed=true;
+    else if(code==LV_EVENT_PRESSING&&(abs(p.x-origin.x)>=DRAG_START_PX||abs(p.y-origin.y)>=DRAG_START_PX))consumed=true;
     else if(code==LV_EVENT_PRESS_LOST||code==LV_EVENT_INDEV_RESET)consumed=true;
     if((consumed||badge_ui_transition_active())&&(code==LV_EVENT_SHORT_CLICKED||code==LV_EVENT_CLICKED||code==LV_EVENT_LONG_PRESSED))lv_event_stop_processing(e);
 }
@@ -438,8 +439,9 @@ static void drag_event(lv_event_t *e){
         if(owner==1||owner==-1){drawer_motion.moving=false;drag.base=drawer_motion.value;}
         else {display_motion.moving=false;drawer_motion.moving=false;drag.base=display_motion.value;}
     }else if(code==LV_EVENT_PRESSING&&drag.down){
+        if(p.x==drag.last_x && p.y==drag.last_y)return;
         int dx=p.x-drag.x,dy=p.y-drag.y;
-        if((!drag.moved||drag.owner==0)&&(abs(dx)>10||abs(dy)>10)){
+        if((!drag.moved||drag.owner==0)&&(abs(dx)>=DRAG_START_PX||abs(dy)>=DRAG_START_PX)){
             drag.moved=true;shown(status,false);
             if(owner==0){
                 if(abs(dx)<abs(dy)*1.3f&&abs(dy)<abs(dx)*1.3f&&abs(dx)<20&&abs(dy)<20)return;
@@ -447,6 +449,7 @@ static void drag_event(lv_event_t *e){
                 else {drag.owner=dy>0?-1:1;drag.base=drawer_motion.value;return_drawer=drag.owner;current=drag.owner<0?8:1;}}
         }
         uint32_t elapsed=now-drag.time;
+        if(elapsed>100)drag.velocity=0;
         if(drag.moved&&drag.owner!=0){
             if(drag.owner==3){display_motion.value=clamp(drag.base-dx/360.f,0,1);layout();}
             else {drawer_motion.value=clamp(drag.base-dy/360.f,drag.owner<0?-1:0,drag.owner<0?0:1);layout();}

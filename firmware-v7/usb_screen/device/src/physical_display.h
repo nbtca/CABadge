@@ -10,6 +10,7 @@ esp_err_t physical_display_draw(int x1,int y1,int x2,int y2,const void *pixels);
 void physical_display_wait(void);
 bool physical_display_complete(uint32_t *us);
 void physical_display_backlight(int brightness,bool asleep);
+enum { PHYSICAL_TOUCH_IDLE_MS=16, PHYSICAL_TOUCH_ACTIVE_MS=8 };
 void physical_touch_init(void);
 void physical_touch_read(lv_indev_t *indev,lv_indev_data_t *data);
 int physical_display_error(void);

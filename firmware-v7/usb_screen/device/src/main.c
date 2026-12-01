@@ -441,7 +441,7 @@ void app_main(void){
     input.callbacks.custom_touch_read=adapter_touch;
     physical_input=esp_lv_adapter_register_touch(&input);
     ESP_ERROR_CHECK(physical_input?ESP_OK:ESP_ERR_NO_MEM);
-    lv_timer_set_period(lv_indev_get_read_timer(physical_input),10);lv_indev_set_scroll_limit(physical_input,10);
+    lv_timer_set_period(lv_indev_get_read_timer(physical_input),PHYSICAL_TOUCH_IDLE_MS);lv_indev_set_scroll_limit(physical_input,10);
     badge_ui_control_bind(local_control);badge_ui_connected(true);
     lv_timer_create(service_poll,5,NULL);
     ESP_ERROR_CHECK(esp_lv_adapter_start());
