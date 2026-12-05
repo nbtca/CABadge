@@ -131,6 +131,7 @@ static esp_err_t i2c_master_transmit(i2c_master_dev_handle_t d,const uint8_t *p,
 static void badge_apps_motion(float x,float y,bool shake,bool available){app_available=available;app_x=x;app_y=y;}
 static void fluidbox_motion(const int16_t xyz[3],bool available){if(available)assert(xyz);}
 static void timetiles_motion(const int16_t xyz[3],bool available){if(available)assert(xyz);}
+static void member_card_motion(float x,float y,bool available){(void)x;(void)y;(void)available;}
 static void timetiles_shake(void){timetiles_shakes++;}
 static bool badge_ui_is_asleep(void){return ui_sleep;}
 static bool badge_ui_transition_active(void){return transition;}

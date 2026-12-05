@@ -1,6 +1,7 @@
 #include "badge_ui.h"
 #include "battery_policy.h"
 #include "notification_style.h"
+#include "member_card.h"
 #include "apps.h"
 #include "ui_transition_cache.h"
 #include "ui_transition_compositor.h"
@@ -68,6 +69,7 @@ static badge_battery_t battery={.level=-1};
 static int battery_drawn=-2;
 static uint32_t toast_until,status_until,applied_until;
 static void notification_hide(void);
+static void (*card_hold)(void);
 static uint32_t notification_until;
 static lv_obj_t *slider_tail[2];
 static float tail_value[2],tail_from[2],tail_target[2];
@@ -521,6 +523,8 @@ static void drag_event(lv_event_t *e){
             if(elapsed)drag.velocity=.6f*drag.velocity+.4f*((drag.owner==3?-(p.x-drag.last_x)/360.f:-(p.y-drag.last_y)/360.f)*1000.f/elapsed);
         }
         drag.last_x=p.x;drag.last_y=p.y;drag.time=now;
+    }else if(code==LV_EVENT_LONG_PRESSED&&drag.down&&!drag.moved&&owner==0&&display_index&&card_hold){
+        drag.moved=true;card_hold(); /* swallow the release so it neither flips the card nor opens the menu */
     }else if(code==LV_EVENT_RELEASED&&drag.down){
         drag.down=false;if(now-drag.time>100||code==LV_EVENT_PRESS_LOST)drag.velocity=0;
         if(drag.moved&&drag.owner!=0){
@@ -529,7 +533,7 @@ static void drag_event(lv_event_t *e){
             layout();
         }else {
             target(&display_motion,display_motion.target,true);target(&drawer_motion,drawer_motion.target,true);
-            if(!drag.moved&&owner==0&&code==LV_EVENT_RELEASED){shown(status,lv_obj_has_flag(status,LV_OBJ_FLAG_HIDDEN));status_until=lv_tick_get()+3000;}
+            if(!drag.moved&&owner==0&&code==LV_EVENT_RELEASED&&!(display_index&&member_card_flip(s->reduced_motion))){shown(status,lv_obj_has_flag(status,LV_OBJ_FLAG_HIDDEN));status_until=lv_tick_get()+3000;}
         }
     }
 }
@@ -583,6 +587,7 @@ static lv_obj_t *slider(lv_obj_t *p,int which,int y){
     lv_obj_set_style_pad_all(o,9,LV_PART_KNOB);lv_obj_set_style_radius(o,16,LV_PART_KNOB);lv_obj_set_style_radius(o,8,LV_PART_MAIN);lv_obj_set_style_radius(o,8,LV_PART_INDICATOR);
     lv_obj_add_event_cb(o,brightness_changed,LV_EVENT_VALUE_CHANGED,NULL);lv_obj_add_event_cb(o,brightness_released,LV_EVENT_RELEASED,NULL);lv_obj_add_event_cb(o,brightness_cancelled,LV_EVENT_PRESS_LOST,NULL);return o;
 }
+void badge_ui_card_hold(void (*hold)(void)){card_hold=hold;}
 void badge_ui_create(lv_obj_t *parent,badge_state_t *state,void (*save)(void)){
     s=state;save_settings=save;current=0;display_index=0;selection=0;connected=!state->live;
     root=box(parent,0,0,360,360,0,0);
@@ -597,6 +602,8 @@ void badge_ui_create(lv_obj_t *parent,badge_state_t *state,void (*save)(void)){
     text(card,"NBTCA / MEMBER",21,17,209,&font14,0xBFD5F4);lv_obj_t *member_name=text(card,CABADGE_MEMBER_NAME,19,strlen(CABADGE_MEMBER_NAME)>5?68:56,183,strlen(CABADGE_MEMBER_NAME)>5?&font36:&font56,0xFFFFFF);if(strlen(CABADGE_MEMBER_NAME)>5)lv_obj_set_style_text_letter_space(member_name,-2,0);text(card,"计算机协会",23,137,174,&font18,0xE0ECFF);
     lv_obj_t *mark=lv_image_create(card);lv_image_set_src(mark,&badge_logo);lv_image_set_pivot(mark,0,0);lv_image_set_scale(mark,126);lv_obj_set_pos(mark,211,72);lv_obj_remove_flag(mark,LV_OBJ_FLAG_CLICKABLE);
     center(home[1],"COMPUTER ASSOCIATION",74,293,212,&font14,UI_MUTED);
+    center(home[1],"长按绑定社员卡",60,318,240,&font_notice,UI_MUTED);
+    member_card_create(home[1]);
     /* Keep real widgets: the shared transition cache owns the only raster copy. */
     status=box(root,80,246,200,80,UI_SURFACE,24);button(status,"控制",10,18,85,44,go,8);button(status,"功能",105,18,85,44,go,1);shown(status,false);
     for(int i=0;i<2;i++){drawers[i]=box(root,0,i?360:-360,360,360,UI_BG,0);draggable(drawers[i],i?1:-1);shown(drawers[i],false);}

@@ -1,5 +1,6 @@
 #include "ui/badge_ui.h"
 #include "ui/apps.h"
+#include "ui/member_card.h"
 #include "ui/fluidbox.h"
 #include "ui/timetiles.h"
 #include "ui/motion.h"
@@ -85,6 +86,7 @@ void motion_service_poll(void){
     if(events&MOTION_SHAKE){shakes++;if(!asleep)timetiles_shake();}
     if(events&MOTION_DOUBLE_TAP)taps++;
     badge_apps_motion(detector.gravity[0]/1000.f,detector.gravity[1]/1000.f,(events&MOTION_SHAKE)!=0,true);
+    member_card_motion(detector.gravity[0]/1000.f,detector.gravity[1]/1000.f,true);
     if(!asleep&&pending_face_sleep&&!badge_ui_transition_active()){
         pending_face_sleep=false;automatic_sleep=true;face_sleeps++;badge_ui_sleep(true);
     }else if(asleep&&automatic_sleep&&(events&MOTION_FACE_UP)){

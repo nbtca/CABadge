@@ -76,6 +76,7 @@ void badge_ui_request(int operation,int value);
 bool badge_ui_select_wallpaper(int index);
 void badge_ui_notice(const char *message);
 void badge_ui_notification(const ancs_notice_t *notice);
+void badge_ui_card_hold(void (*hold)(void));
 void badge_ui_connected(bool connected);
 void badge_ui_wall_pending(bool pending);
 void badge_ui_external_panel(lv_obj_t *panel,bool open);

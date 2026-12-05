@@ -1,0 +1,23 @@
+#ifndef CABADGE_CARD_SERVICE_H
+#define CABADGE_CARD_SERVICE_H
+#include "ui/badge_ui.h"
+#include <stddef.h>
+#include <stdint.h>
+
+typedef enum { CARD_IDLE, CARD_PAIRING, CARD_WAITING, CARD_EXPIRED, CARD_SYNCING, CARD_FAILED } card_phase_t;
+/* error: HTTP status, or negative for local faults; generation changes whenever the stored card does. */
+typedef struct {card_phase_t phase;int error;bool bound;char code[9],url[96];uint32_t generation;} card_status_t;
+
+void card_service_init(badge_state_t *state);
+void card_service_status(card_status_t *out);
+void card_service_pair(void);
+void card_service_forget(void);
+void card_service_sync(void);
+/* Maps the stored bundle read-only; handle must hold an esp_partition_mmap_handle_t. */
+const uint8_t *card_service_map(size_t *size,void *handle);
+void card_service_unmap(void *handle);
+/* GUI task only. */
+void card_service_ui_init(void);
+void card_service_poll(void);
+int card_service_load_result(void);
+#endif
