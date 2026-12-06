@@ -16,8 +16,15 @@ void card_service_sync(void);
 /* Maps the stored bundle read-only; handle must hold an esp_partition_mmap_handle_t. */
 const uint8_t *card_service_map(size_t *size,void *handle);
 void card_service_unmap(void *handle);
+/* NimBLE host task: one write on the card characteristic; returns the length of a reply to notify. */
+size_t card_service_ble_write(const uint8_t *data,size_t n,uint8_t out[6]);
+void card_service_ble_closed(void);
+/* Implemented by ble_service: notifies the phone from any task. */
+void ble_service_card_notify(const uint8_t *data,size_t n);
 /* GUI task only. */
 void card_service_ui_init(void);
 void card_service_poll(void);
 int card_service_load_result(void);
+void card_service_sheet(bool open);
+void card_service_rx(uint32_t *got,uint32_t *size);
 #endif

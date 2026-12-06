@@ -287,6 +287,7 @@ static void receive(uint8_t type,const uint8_t *data,size_t n,void *ctx){
             else if(n==2&&data[0]==12&&data[1]<5)fluidbox_mode(data[1]);
             else if(n==2&&data[0]==12&&data[1]==5)fluidbox_reset();
             else if(n>=2&&data[0]==13){if(!timetiles_command(data+1,n-1))return;}
+            else if(n==2&&data[0]==15&&data[1]<=1)card_service_sheet(data[1]); /* Open or close the member card sheet, as a long press would. */
             else if(n!=0)return;
             if(runtime_snapshot(usb_snapshot,8192))send_packet(42,usb_snapshot,strlen(usb_snapshot));
             return;

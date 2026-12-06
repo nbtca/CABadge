@@ -12,6 +12,8 @@
 #include "host/ble_sm.h"
 #include "host/ble_store.h"
 #include "ui/ancs_parse.h"
+#include "ui/card_transfer.h"
+#include "card_service.h"
 #include "ui/cts_time.h"
 #include "ui/timetiles.h"
 #include <sys/time.h>
@@ -26,7 +28,8 @@ static badge_state_t *state;
 static QueueHandle_t updates,commands;
 static badge_ble_info_t info={.enabled=true};
 static uint8_t address_type;
-static uint16_t incoming=BLE_HS_CONN_HANDLE_NONE,outgoing=BLE_HS_CONN_HANDLE_NONE;
+/* guest is a second inbound link, used only to upload a card while the owner's iPhone holds incoming. */
+static uint16_t incoming=BLE_HS_CONN_HANDLE_NONE,outgoing=BLE_HS_CONN_HANDLE_NONE,guest=BLE_HS_CONN_HANDLE_NONE;
 static bool initialized,synchronized;
 static struct ble_npl_event control;
 static struct ble_npl_event notify_event;
@@ -45,6 +48,7 @@ static const ble_uuid16_t hr_service_uuid=BLE_UUID16_INIT(0x180d);
 static const ble_uuid128_t service_uuid=BLE_UUID128_INIT(1,0,0,0,0,0,0,0x80,0,0x40,0x42,0x41,0x43,0x54,0x42,0x4e);
 static const ble_uuid128_t status_uuid=BLE_UUID128_INIT(2,0,0,0,0,0,0,0x80,0,0x40,0x42,0x41,0x43,0x54,0x42,0x4e);
 static const ble_uuid128_t control_uuid=BLE_UUID128_INIT(3,0,0,0,0,0,0,0x80,0,0x40,0x42,0x41,0x43,0x54,0x42,0x4e);
+static const ble_uuid128_t card_uuid=BLE_UUID128_INIT(4,0,0,0,0,0,0,0x80,0,0x40,0x42,0x41,0x43,0x54,0x42,0x4e);
 /* Soliciting ANCS is what lists an accessory under iPhone Settings > Bluetooth. */
 static const ble_uuid128_t ancs_uuid=BLE_UUID128_INIT(0xd0,0x00,0x2d,0x12,0x1e,0x4b,0x0f,0xa4,0x99,0x4e,0xce,0xb5,0x31,0xf4,0x05,0x79);
 static const ble_uuid16_t cts_uuid=BLE_UUID16_INIT(0x1805),current_time_uuid=BLE_UUID16_INIT(0x2a2b),local_info_uuid=BLE_UUID16_INIT(0x2a0f);
@@ -80,9 +84,54 @@ static int gatt_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt *
     memset(data,0,sizeof(data));
     return result==MG_OK||result==MG_ACCEPTED?0:result==MG_UNAUTHORIZED?BLE_ATT_ERR_INSUFFICIENT_AUTHOR:result==MG_INVALID?BLE_ATT_ERR_VALUE_NOT_ALLOWED:0x80+result;
 }
+/* Member card upload from a phone browser (Web Bluetooth). Replies go out as notifications from the host
+   task, queued because the card worker also answers once flash is written. */
+static uint16_t card_value;
+static bool card_subscribed;
+static struct ble_npl_event card_event;
+static struct {uint8_t data[8];uint8_t n;} card_replies[4];
+static int card_head,card_count;
+static portMUX_TYPE card_guard=portMUX_INITIALIZER_UNLOCKED;
+static uint16_t card_conn=BLE_HS_CONN_HANDLE_NONE;
+static void card_send(struct ble_npl_event *event){
+    (void)event;
+    for(;;){
+        uint8_t data[8],n;
+        portENTER_CRITICAL(&card_guard);
+        if(!card_count){portEXIT_CRITICAL(&card_guard);break;}
+        memcpy(data,card_replies[card_head].data,8);n=card_replies[card_head].n;card_head=(card_head+1)%4;card_count--;
+        portEXIT_CRITICAL(&card_guard);
+        if(card_subscribed&&card_conn!=BLE_HS_CONN_HANDLE_NONE){
+            struct os_mbuf *om=ble_hs_mbuf_from_flat(data,n);if(om)ble_gatts_notify_custom(card_conn,card_value,om);
+        }
+    }
+}
+void ble_service_card_notify(const uint8_t *data,size_t n){
+    if(!initialized||!n||n>8)return;
+    portENTER_CRITICAL(&card_guard);
+    bool room=card_count<4;
+    if(room){int i=(card_head+card_count)%4;memcpy(card_replies[i].data,data,n);card_replies[i].n=(uint8_t)n;card_count++;}
+    portEXIT_CRITICAL(&card_guard);
+    if(room)ble_npl_eventq_put(nimble_port_get_dflt_eventq(),&card_event);
+}
+static int card_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt *ctx,void *arg){
+    (void)attr;(void)arg;
+    if(conn!=incoming&&conn!=guest)return BLE_ATT_ERR_INSUFFICIENT_AUTHOR;
+    if(ctx->op!=BLE_GATT_ACCESS_OP_WRITE_CHR)return BLE_ATT_ERR_WRITE_NOT_PERMITTED;
+    uint8_t data[260],reply[8];uint16_t length=OS_MBUF_PKTLEN(ctx->om),copied=0;
+    if(length>sizeof(data)||ble_hs_mbuf_to_flat(ctx->om,data,sizeof(data),&copied)||copied!=length)return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+    /* One upload at a time: after BEGIN, only that link may send frames. */
+    if(data[0]==CT_BEGIN)card_conn=conn;
+    else if(conn!=card_conn)return 0;
+    size_t n=card_service_ble_write(data,length,reply);
+    if(n)ble_service_card_notify(reply,n);
+    return 0;
+}
 static const struct ble_gatt_chr_def characteristics[]={
     {.uuid=&status_uuid.u,.access_cb=gatt_access,.arg=(void*)1,.flags=BLE_GATT_CHR_F_READ|BLE_GATT_CHR_F_NOTIFY,.val_handle=&status_value},
     {.uuid=&control_uuid.u,.access_cb=gatt_access,.arg=(void*)2,.flags=BLE_GATT_CHR_F_WRITE},
+    /* Encrypted, so the token in a pairing upload never crosses the air in clear. */
+    {.uuid=&card_uuid.u,.access_cb=card_access,.flags=BLE_GATT_CHR_F_WRITE|BLE_GATT_CHR_F_WRITE_NO_RSP|BLE_GATT_CHR_F_WRITE_ENC|BLE_GATT_CHR_F_NOTIFY,.val_handle=&card_value},
     {0}
 };
 static const struct ble_gatt_svc_def services[]={
@@ -225,7 +274,7 @@ static void hr_reconnect(struct ble_npl_event *event){
     int rc=connect_target(&hr_target);info.error=rc;publish();
 }
 static void advertise(void){
-    if(!synchronized||!info.enabled||incoming!=BLE_HS_CONN_HANDLE_NONE)return;
+    if(!synchronized||!info.enabled||(incoming!=BLE_HS_CONN_HANDLE_NONE&&guest!=BLE_HS_CONN_HANDLE_NONE))return;
     if(ble_gap_adv_active()){info.advertising=true;return;}
     const char *name="CABadge";
     /* iOS Settings lists only accessories it recognises; the HID service and appearance qualify. */
@@ -366,6 +415,8 @@ static int gap_event(struct ble_gap_event *event,void *arg){
     switch(event->type){
     case BLE_GAP_EVENT_SUBSCRIBE:
         if(event->subscribe.conn_handle==incoming&&event->subscribe.attr_handle==status_value)subscribed=event->subscribe.cur_notify;
+        /* A second phone subscribing must not take the replies of an upload already running. */
+        if(event->subscribe.attr_handle==card_value&&(card_conn==BLE_HS_CONN_HANDLE_NONE||card_conn==event->subscribe.conn_handle)){card_subscribed=event->subscribe.cur_notify;card_conn=event->subscribe.conn_handle;}
         return 0;
     case BLE_GAP_EVENT_DISC:
         remember_device(&event->disc);return 0;
@@ -380,9 +431,9 @@ static int gap_event(struct ble_gap_event *event,void *arg){
         if(central)info.connecting=false;else info.advertising=false;
         if(event->connect.status==0){
             uint16_t handle=event->connect.conn_handle;
-            if(central)outgoing=handle;else incoming=handle;
+            if(central)outgoing=handle;else if(incoming==BLE_HS_CONN_HANDLE_NONE)incoming=handle;else guest=handle;
             struct ble_gap_conn_desc desc;
-            if(ble_gap_conn_find(handle,&desc)==0)address(central?info.outbound_address:info.inbound_address,desc.peer_id_addr.val);
+            if(handle!=guest&&ble_gap_conn_find(handle,&desc)==0)address(central?info.outbound_address:info.inbound_address,desc.peer_id_addr.val);
             info.error=0;
             if(!info.enabled)ble_gap_terminate(handle,BLE_ERR_REM_USER_CONN_TERM);
             else if(!central)ble_gap_security_initiate(handle);
@@ -398,6 +449,8 @@ static int gap_event(struct ble_gap_event *event,void *arg){
     case BLE_GAP_EVENT_DISCONNECT:
         management_ble_disconnect(event->disconnect.conn.conn_handle);
         if(event->disconnect.conn.conn_handle==incoming)subscribed=false;
+        if(event->disconnect.conn.conn_handle==guest)guest=BLE_HS_CONN_HANDLE_NONE;
+        if(event->disconnect.conn.conn_handle==card_conn){card_conn=BLE_HS_CONN_HANDLE_NONE;card_subscribed=false;card_service_ble_closed();}
         if(event->disconnect.conn.conn_handle==incoming){incoming=BLE_HS_CONN_HANDLE_NONE;info.inbound_address[0]=0;info.encrypted=info.time_synced=false;ancs_reset();}
         if(event->disconnect.conn.conn_handle==pairing_conn){pairing_conn=BLE_HS_CONN_HANDLE_NONE;info.passkey=0;}
         if(event->disconnect.conn.conn_handle==outgoing){
@@ -458,6 +511,7 @@ static void apply_control(struct ble_npl_event *event){
                 info.advertising=false;
                 if(incoming!=BLE_HS_CONN_HANDLE_NONE)ble_gap_terminate(incoming,BLE_ERR_REM_USER_CONN_TERM);
                 if(outgoing!=BLE_HS_CONN_HANDLE_NONE)ble_gap_terminate(outgoing,BLE_ERR_REM_USER_CONN_TERM);
+                if(guest!=BLE_HS_CONN_HANDLE_NONE)ble_gap_terminate(guest,BLE_ERR_REM_USER_CONN_TERM);
             }
         }else if(command.kind==DISCONNECT){
             uint16_t handle=command.flag?outgoing:incoming;
@@ -513,7 +567,8 @@ static void synced(void){
     if(synchronized){advertise();if(hr_wanted)hr_schedule_retry();}else info.error=BLE_HS_EUNKNOWN;publish();
 }
 static void reset(int reason){
-    management_ble_disconnect(incoming);subscribed=false;
+    management_ble_disconnect(incoming);subscribed=card_subscribed=false;card_service_ble_closed();
+    guest=card_conn=BLE_HS_CONN_HANDLE_NONE;
     synchronized=false;incoming=outgoing=BLE_HS_CONN_HANDLE_NONE;
     hr_generation++;hr_value=0;info.heart_rate.has_measurement=false;ble_npl_callout_stop(&hr_retry);
     if(hr_wanted)info.heart_rate.status=BADGE_HR_RECONNECTING;
@@ -535,6 +590,7 @@ void ble_service_init(badge_state_t *value){
     }
     ble_npl_event_init(&control,apply_control,NULL);
     ble_npl_event_init(&notify_event,notify_status,NULL);
+    ble_npl_event_init(&card_event,card_send,NULL);
     if(ble_npl_callout_init(&hr_retry,nimble_port_get_dflt_eventq(),hr_reconnect,NULL)){
         nimble_port_deinit();info.enabled=false;info.error=ESP_ERR_NO_MEM;observed=info;badge_ui_ble_update(&info);return;
     }

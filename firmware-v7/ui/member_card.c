@@ -150,8 +150,9 @@ void member_card_sheet(const member_card_sheet_t *s,member_card_action_t on_acti
     if(qr){lv_qrcode_update(sheet_qr,s->url,strlen(s->url));lv_obj_remove_flag(sheet_qr,LV_OBJ_FLAG_HIDDEN);}else lv_obj_add_flag(sheet_qr,LV_OBJ_FLAG_HIDDEN);
     if(qr&&s->code){char text[12];snprintf(text,sizeof(text),"%.4s %.4s",s->code,s->code+4);lv_label_set_text(sheet_code,text);lv_obj_set_y(sheet_code,208);lv_obj_remove_flag(sheet_code,LV_OBJ_FLAG_HIDDEN);}
     else lv_obj_add_flag(sheet_code,LV_OBJ_FLAG_HIDDEN);
-    if(qr)lv_obj_add_flag(sheet_text,LV_OBJ_FLAG_HIDDEN);
-    else {lv_label_set_text(sheet_text,s->text?s->text:"");lv_obj_set_y(sheet_text,100);lv_obj_remove_flag(sheet_text,LV_OBJ_FLAG_HIDDEN);}
+    /* Under a QR code without a typed code, the text takes the code's place in a single short line. */
+    if(qr&&(s->code||!s->text))lv_obj_add_flag(sheet_text,LV_OBJ_FLAG_HIDDEN);
+    else {lv_label_set_text(sheet_text,s->text?s->text:"");lv_obj_set_y(sheet_text,qr?210:100);lv_obj_remove_flag(sheet_text,LV_OBJ_FLAG_HIDDEN);}
     int shown=0;
     for(int i=0;i<2;i++){
         const char *name=s->buttons[i];choice[i]=s->actions[i];
