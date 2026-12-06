@@ -113,7 +113,7 @@ static void make_snapshot(void){
     card_status_t card;card_service_status(&card);cJSON *member=cJSON_AddObjectToObject(root,"card");
     number(member,"phase",card.phase);number(member,"error",card.error);boolean(member,"bound",card.bound);
     number(member,"generation",card.generation);number(member,"load",card_service_load_result());
-    boolean(member,"loaded",member_card_loaded());{uint32_t got,size;card_service_rx(&got,&size);number(member,"rx",got);number(member,"rx_size",size);}number(member,"page",badge_ui_current_page());
+    boolean(member,"loaded",member_card_loaded());{uint32_t got,size;card_service_rx(&got,&size);number(member,"rx",got);number(member,"rx_size",size);}{int e[3];card_service_net_error(e);number(member,"net",e[0]);number(member,"tls",e[1]);number(member,"tls_flags",e[2]);}number(member,"page",badge_ui_current_page());
     cJSON *heart=cJSON_AddObjectToObject(root,"heart_rate");
     string(heart,"status",badge_hr_status_name(hr.status));boolean(heart,"connected",hr.status==BADGE_HR_CONNECTED);
     boolean(heart,"stale",hr.stale);string(heart,"device_name",hr.device_name);string(heart,"device_address",hr.device_address);

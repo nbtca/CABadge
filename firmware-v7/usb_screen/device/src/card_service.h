@@ -27,4 +27,6 @@ void card_service_poll(void);
 int card_service_load_result(void);
 void card_service_sheet(bool open);
 void card_service_rx(uint32_t *got,uint32_t *size);
+/* esp_err_t of the last failed open, the esp-tls error and the mbedTLS verification flags. */
+void card_service_net_error(int out[3]);
 #endif

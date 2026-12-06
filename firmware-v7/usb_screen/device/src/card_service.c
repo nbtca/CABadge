@@ -8,6 +8,7 @@
 #include "esp_crt_bundle.h"
 #include "esp_heap_caps.h"
 #include "esp_http_client.h"
+#include "esp_tls.h"
 #include "esp_partition.h"
 #include "esp_timer.h"
 #include "esp_system.h"
@@ -30,6 +31,13 @@ static char token[44],etag[96];
 static card_status_t status;
 static volatile bool want_pair,want_forget,want_sync,want_store;
 static uint32_t generation;
+/* Why the last request never got an HTTP status: esp_err_t from open, then the TLS layer's own codes. */
+static int net_error,tls_error,tls_flags;
+static void note_failure(esp_http_client_handle_t c,esp_err_t rc){
+    net_error=rc;tls_error=tls_flags=0;
+    esp_http_client_get_and_clear_last_tls_error(c,&tls_error,&tls_flags);
+}
+void card_service_net_error(int out[3]){out[0]=net_error;out[1]=tls_error;out[2]=tls_flags;}
 static char pair_url[96],pair_code[9];
 
 static void publish(card_phase_t phase,int error){
@@ -75,7 +83,9 @@ static int exchange(const char *path,esp_http_client_method_t method,const char 
     if(token[0]&&method==HTTP_METHOD_DELETE){char auth[64];snprintf(auth,sizeof(auth),"Bearer %s",token);esp_http_client_set_header(c,"Authorization",auth);}
     if(body)esp_http_client_set_header(c,"Content-Type","application/json");
     int n=body?(int)strlen(body):0,code=-1;
-    if(esp_http_client_open(c,n)==ESP_OK&&(!n||esp_http_client_write(c,body,n)==n)&&esp_http_client_fetch_headers(c)>=0){
+    esp_err_t rc=esp_http_client_open(c,n);
+    if(rc!=ESP_OK)note_failure(c,rc);
+    else if((!n||esp_http_client_write(c,body,n)==n)&&esp_http_client_fetch_headers(c)>=0){
         code=esp_http_client_get_status_code(c);
         int got=0,r;while(reply&&got<(int)size-1&&(r=esp_http_client_read(c,reply+got,size-1-got))>0)got+=r;
         if(reply)reply[got]=0;
@@ -124,7 +134,9 @@ static void download(void){
     char auth[64];snprintf(auth,sizeof(auth),"Bearer %s",token);esp_http_client_set_header(c,"Authorization",auth);
     if(etag[0])esp_http_client_set_header(c,"If-None-Match",etag);
     int code=-1,error=0;int64_t length=-1;
-    if(esp_http_client_open(c,0)==ESP_OK&&(length=esp_http_client_fetch_headers(c))>=0)code=esp_http_client_get_status_code(c);
+    esp_err_t rc=esp_http_client_open(c,0);
+    if(rc!=ESP_OK)note_failure(c,rc);
+    else if((length=esp_http_client_fetch_headers(c))>=0)code=esp_http_client_get_status_code(c);
     if(code==304){esp_http_client_cleanup(c);publish(CARD_IDLE,0);return;}
     if(code==401){esp_http_client_cleanup(c);token[0]=0;save_token("");erase_card();publish(CARD_IDLE,401);return;}
     if(code==404){esp_http_client_cleanup(c);publish(CARD_IDLE,404);return;}
