@@ -3,8 +3,8 @@
 基于 ESP32-S3 的开源圆屏电子徽章：戴在身上，随时切换动态壁纸、社团名片和小应用。
 
 <a href="LICENSE"><img src="docs/images/badge-license.svg" alt="MIT 许可证" /></a>
-<a href="https://github.com/nbtca/CABadge/actions/workflows/repository.yml"><img src="docs/images/badge-ci.svg" alt="查看 GitHub 运行检查的实时状态" /></a>
-<a href="https://github.com/nbtca/CABadge/releases/latest"><img src="docs/images/badge-release.svg" alt="最新正式 Release v1.2.0" /></a>
+<a href="https://github.com/nbtca/CABadge/actions/workflows/repository.yml"><img src="https://github.com/nbtca/CABadge/actions/workflows/repository.yml/badge.svg?branch=main" alt="查看 GitHub 运行检查的实时状态" /></a>
+<a href="https://github.com/nbtca/CABadge/releases/latest"><img src="https://img.shields.io/github/v/release/nbtca/CABadge" alt="最新正式 Release" /></a>
 
 <p align="center">
   <img src="docs/images/poster-wordmark.webp" width="900" alt="蓝色 Badge 字标与圆屏电子吧唧横幅" />
