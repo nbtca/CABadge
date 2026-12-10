@@ -37,7 +37,7 @@ V2.1 同时提供两种格式：EDA 用户下载上述 `.epro2`，在专业版�
 
 ### 3. PCB 打样
 
-复刻 **V2.1 KiCad 版**时，下载
+复刻 **V2.1 KiCad 版**时，[下载含 BOM 的 ZIP](https://github.com/nbtca/CABadge/releases/download/hardware-v2.1-gek100-kicad-20261019/CABadge_V2.1_GEK100_Manufacturing_KiCad_9d094d57_with_BOM.zip)，把其中的裸板 ZIP 交给板厂；顶层钢网为单独文件，元件型号、规格和数量见包内 BOM。若使用 **V2.1 嘉立创 EDA 重画版**，从其工程另行导出并核对四层 Gerber、板框和 PTH/NPTH 钻孔。不要用 v1.0 首板包替代。
 
 按[最新版板卡说明](../hardware/pcb/current/README.md)核对四层、名义 1.6 mm 板厚和直径 50 mm 圆板。项目实际试制沿用华秋普通打样：10 片、黑油白字、有铅喷锡、过孔盖油；叠层、孔工艺及局部间距仍需板厂按实际 Gerber 审核。需要钢网时，从同一版 PCB 的锡膏层另行导出。
 

@@ -22,7 +22,7 @@ See the [build guide](docs/BUILD.md) and [installation guide](docs/REPRODUCE.md)
 ## 项目状态
 
 > [!IMPORTANT]
-> **V2.1 已完成装机。** 进度见[首板测试记录](docs/hardware/首板测试记录.md)和[实板复测跟踪（Issue #10）](https://github.com/nbtca/CABadge/issues/10)。 各版资料见[版本与资料对应](#版本与资料对应)。
+> **V2.1 已完成装机。** [V2.1 KiCad 制造包](https://github.com/nbtca/CABadge/releases/tag/hardware-v2.1-gek100-kicad-20261019)已发布，含裸板、顶层钢网及按型号和规格列出的 BOM。[下载含 BOM 的 ZIP](https://github.com/nbtca/CABadge/releases/download/hardware-v2.1-gek100-kicad-20261019/CABadge_V2.1_GEK100_Manufacturing_KiCad_9d094d57_with_BOM.zip)。此包只对应 KiCad 版，不适用于嘉立创 EDA 重画版。进度见[首板测试记录](docs/hardware/首板测试记录.md)和[实板复测跟踪（Issue #10）](https://github.com/nbtca/CABadge/issues/10)。 各版资料见[版本与资料对应](#版本与资料对应)。
 
 ## 重要提醒
 
@@ -106,7 +106,7 @@ GIF 和视频需先在电脑端转为 EAF，设备不会直接播放原文件。
 4. **安装固件**：按[烧录步骤](docs/REPRODUCE.md#5-烧录所选版本固件)核对版本、备份需要的数据并安装；已有同版设备可从这一步开始。
 5. **验证与装配**：检查显示、触摸、壁纸及连接，再按[外壳装配说明](hardware/enclosure/releases/V11_V2_1_20261020/ASSEMBLY.md)完成组装。
 
-BOM 保留 `DRAFT` 状态；裸板与钢网可从V1 冻结制造包不能用于制作 V2.1。具体器件、打样、分区及升级注意事项见[复刻与安装](docs/REPRODUCE.md)。
+BOM、裸板与钢网可从[V2.1 KiCad 制造包](https://github.com/nbtca/CABadge/releases/tag/hardware-v2.1-gek100-kicad-20261019)下载。V1 冻结制造包不能用于制作 V2.1。具体器件、打样、分区及升级注意事项见[复刻与安装](docs/REPRODUCE.md)。
 
 > [!CAUTION]
 > 焊接或返修充电电路前，拔掉 USB 并断开电池；不要直接焊电芯极耳，也不要让裸露引线短接。接电池前用万用表确认焊盘极性、无短路，并按实际电芯资料核对保护和允许充电电流。分阶段上电；首次充电不要无人看管，发现异常发热或电池鼓包，立即停止使用。见[分阶段上电检查](docs/REPRODUCE.md#4-分阶段焊接与首次上电)及[电池厂商安全指引](https://www.fdk.com/product_e/lithium_e/caution/)。
