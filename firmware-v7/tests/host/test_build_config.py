@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 from pathlib import Path
@@ -14,7 +15,20 @@ BUILD = ROOT / 'firmware-v7/usb_screen/build.ps1'
 
 class BuildConfiguration(unittest.TestCase):
     def config(self, *args, env=None, ok=True):
-        result = subprocess.run(['pwsh', '-NoProfile', '-File', str(BUILD), '-ConfigurationOnly', *args],
+        # PowerShell can otherwise use the active Windows console code page
+        # for redirected output (for example, CP936 on a Chinese checkout).
+        def quote(value):
+            return "'" + str(value).replace("'", "''") + "'"
+
+        self.assertEqual(len(args) % 2, 0)
+        named = []
+        for flag, value in zip(args[::2], args[1::2]):
+            self.assertIn(flag, ('-BuildVariant', '-MemberName'))
+            named.extend((flag, quote(value)))
+        call = " ".join([quote(BUILD), '-ConfigurationOnly', *named])
+        script = '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); & ' + call
+        encoded = base64.b64encode(script.encode('utf-16-le')).decode('ascii')
+        result = subprocess.run(['pwsh', '-NoProfile', '-EncodedCommand', encoded],
                                 capture_output=True, env=env)
         if not ok:
             self.assertNotEqual(result.returncode, 0, result.stdout)
