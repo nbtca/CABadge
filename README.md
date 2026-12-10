@@ -12,16 +12,6 @@
   <sub>宣传图 · Badge 字标</sub>
 </p>
 
-<table align="center">
-  <tr>
-    <td align="center"><a href="docs/images/cabadge-front.webp"><img src="docs/images/cabadge-front.webp" width="280" alt="手持电子吧唧正面，圆屏显示蓝色计协图案" /></a><br /><sub>实物照片 · 亮屏正面</sub></td>
-    <td align="center"><a href="docs/images/cabadge-button.webp"><img src="docs/images/cabadge-button.webp" width="200" alt="电子吧唧斜侧实物，展示白色外壳、蓝色边框和侧键" /></a><br /><sub>实物照片 · 侧边按键</sub></td>
-    <td align="center"><a href="docs/images/cabadge-profile.webp"><img src="docs/images/cabadge-profile.webp" width="200" alt="电子吧唧侧面实物，展示白色外壳轮廓" /></a><br /><sub>实物照片 · 侧面轮廓</sub></td>
-  </tr>
-</table>
-
-点击实物照片可查看大图；照片不代表每个硬件修订均已验收，设计版本与验证状态见[下方版本表](#版本与资料对应)。
-
 CABadge is an open-source, round-screen electronic badge built on ESP32-S3.\
 It displays still or animated wallpapers, a club card, and touch-controlled mini apps.\
 The repository includes firmware, PCB projects, printable enclosure files, and desktop tools.\
@@ -32,7 +22,7 @@ See the [build guide](docs/BUILD.md) and [installation guide](docs/REPRODUCE.md)
 ## 项目状态
 
 > [!IMPORTANT]
-> **BOM 仍为 DRAFT；V2.1 暂无配套制造 ZIP；实板验证进行中。** V2.1 制造资料需从实际选用的工程导出，不能用 V1 冻结制造包代替。进度见[首板测试记录](docs/hardware/首板测试记录.md)和[实板复测跟踪（Issue #10）](https://github.com/nbtca/CABadge/issues/10)。
+> **BOM 仍为 DRAFT；V2.1 暂无配套制造 ZIP；实板验证进行中。** V2.1 制造资料需从实际选用的工程导出，不能用 V1 冻结制造包代替。进度见[首板测试记录](docs/hardware/首板测试记录.md)和[实板复测跟踪（Issue #10）](https://github.com/nbtca/CABadge/issues/10)。 各版资料见[版本与资料对应](#版本与资料对应)。
 
 ## 重要提醒
 
