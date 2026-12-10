@@ -22,7 +22,7 @@ See the [build guide](docs/BUILD.md) and [installation guide](docs/REPRODUCE.md)
 ## 项目状态
 
 > [!IMPORTANT]
-> **V2.1 已完成装机。** [V2.1 KiCad 制造包](https://github.com/nbtca/CABadge/releases/tag/hardware-v2.1-gek100-kicad-20261019)已发布，含裸板、顶层钢网及按型号和规格列出的 BOM。[下载含 BOM 的 ZIP](https://github.com/nbtca/CABadge/releases/download/hardware-v2.1-gek100-kicad-20261019/CABadge_V2.1_GEK100_Manufacturing_KiCad_9d094d57_with_BOM.zip)。此包只对应 KiCad 版，不适用于嘉立创 EDA 重画版。进度见[首板测试记录](docs/hardware/首板测试记录.md)和[实板复测跟踪（Issue #10）](https://github.com/nbtca/CABadge/issues/10)。 各版资料见[版本与资料对应](#版本与资料对应)。
+> **V2.1 已完成装机。** [下载制造包（含裸板、钢网和 BOM）](https://github.com/nbtca/CABadge/releases/download/hardware-v2.1-gek100-kicad-20261019/CABadge_V2.1_GEK100_Manufacturing_KiCad_9d094d57_with_BOM.zip)。进度见[首板测试记录](docs/hardware/首板测试记录.md)和[实板复测跟踪（Issue #10）](https://github.com/nbtca/CABadge/issues/10)。 各版资料见[版本与资料对应](#版本与资料对应)。
 
 ## 重要提醒
 
