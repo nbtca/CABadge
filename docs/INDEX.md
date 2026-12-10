@@ -10,11 +10,11 @@
 |自行编译与并行开发|[BUILD](BUILD.md)、[分支与构建变体](DEVELOPMENT.md)|
 |验证与发布文件|[发布工具](../tools/release/README.md)、[自动检查](../.github/workflows/repository.yml)|
 |当前板卡与历史版本|[V2.1 双格式工程](../hardware/pcb/current/README.md)、[V1 KiCad 归档](../hardware/pcb/archive/V1_c7c59dff/README.md)|
-|采购、PCB 与装配|[硬件](../hardware/README.md)、[J1 更正](J1-CONNECTOR.md)、[焊接检查](../焊接与分阶段上电检查_首板.md)|
+|采购、PCB 与装配|[硬件](../hardware/README.md)、[J1 更正](J1-CONNECTOR.md)、[焊接检查](hardware/焊接与分阶段上电检查_首板.md)|
 |使用无线与壁纸|[板端服务](../firmware-v7/usb_screen/README.md)|
 |使用应用|[APPS](../firmware-v7/APPS.md)、[GROK](../firmware-v7/GROK.md)、[FluidBox](../firmware-v7/FLUIDBOX.md)、[TimeTiles](../firmware-v7/TIMETILES.md)、[BLE 心率](../firmware-v7/HEART_RATE.md)|
 |界面维护|[DESIGN](architecture/DESIGN.md)、[架构](architecture/UI_ARCHITECTURE_V7.md)、[交接](../firmware-v7/HANDOFF.md)|
-|验证、限制及许可|[首板记录](../首板测试记录.md)、[已知问题](KNOWN_ISSUES.md)、[第三方来源](THIRD_PARTY.md)|
+|验证、限制及许可|[首板记录](hardware/首板测试记录.md)、[已知问题](KNOWN_ISSUES.md)、[第三方来源](THIRD_PARTY.md)|
 
 旧模拟器、像素投屏、阶段报告和废弃测试已从当前树删除。首板测试历史与已发布标签保留；需要旧文件时从下方快照或 v1.0/v1.1.0 标签获取，不将旧工具混入当前构建。
 

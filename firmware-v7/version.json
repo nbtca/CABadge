@@ -1,1 +1,8 @@
-{"version":"7.9.23-timetiles-fix"}
+{
+  "version": "7.9.23-timetiles-fix",
+  "reference_release": {
+    "tag": "v1.3.0-rc.1",
+    "tag_source_matches_firmware": false,
+    "firmware_version": "7.9.23-timetiles-fix"
+  }
+}

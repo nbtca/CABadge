@@ -11,9 +11,9 @@ pwsh -NoProfile -File tools/bootstrap.ps1 -Python python3
 <工具目录>/venv/bin/python firmware-v7/setup_deps.py
 ```
 
-工具目录由 `CABADGE_BUILD_ROOT` 指定。未设置时，Windows 默认使用 `F:\CABadgeBuild`，macOS 和 Linux 默认使用 `~/.cache/cabadge`。Windows 的解释器位于 `<工具目录>\venv\Scripts\python.exe`。TEMP、缓存、宿主测试和按工作树隔离的构建暂存都放在这个目录下。
+工具目录由 `CABADGE_BUILD_ROOT` 指定。未设置时，各平台默认使用用户目录下的 `~/.cache/cabadge`（Windows 为 `%USERPROFILE%\.cache\cabadge`）；如需继续使用现有的 F 盘工具缓存，可显式设置 `CABADGE_BUILD_ROOT`。Windows 的解释器位于 `<工具目录>\venv\Scripts\python.exe`。TEMP、缓存、宿主测试和按工作树隔离的构建暂存都放在这个目录下。
 
-依赖固定在 [requirements-dev.txt](../tools/requirements-dev.txt)，包括 PlatformIO、Zig、pyserial、esptool 和 Pillow。`setup_deps.py` 把 LVGL 9.4.0 和固定提交的 OFL 字体下载到本工作树的 vendor 目录，并校验 SHA-256。生成资源已经入库，普通板端编译不需要重新生成。修改素材后，`firmware-v7/generate_assets.py` 用 `ui/logo.png` 和 `ui/wallpaper.png` 生成字库与图像 `ui/assets.c`，但在 Pillow 12.3.0 下与入库版本的字形位图不一致，提交前需目视核对；`firmware-v7/generate_app_assets.py` 把 `ui/app_assets/*.webp` 转成 `ui/app_assets.c`。依赖版本固定后，仍不保证不同系统编译出逐字节相同的固件。
+依赖固定在 [requirements-dev.txt](../tools/requirements-dev.txt)，包括 PlatformIO、Zig、pyserial、esptool 和 Pillow。`setup_deps.py` 把 LVGL 9.4.0 和固定提交的 OFL 字体下载到本工作树的 vendor 目录，并校验 SHA-256。生成资源已经入库，普通板端编译不需要重新生成。修改素材后，`firmware-v7/generate_assets.py` 用 `ui/logo.png` 和 `ui/wallpaper.png` 生成字库与图像 `ui/assets.c`，字形以入库版本为准，宿主检查锁定已审核的资源哈希；新增或调整素材时按[资源基线](../firmware-v7/ASSET_BASELINE.md)更新和验收。`firmware-v7/generate_app_assets.py` 把 `ui/app_assets/*.webp` 转成 `ui/app_assets.c`。依赖版本固定后，仍不保证不同系统编译出逐字节相同的固件。
 
 ## 板端构建
 
@@ -43,7 +43,7 @@ PlatformIO 固定 espressif32 7.1.3、framework-espidf 4.60100.0（ESP-IDF 6.1.0
 
 其他固件宿主检查位于 `firmware-v7/tests/host/`，逐个运行需要的 `test_*.py`。它们使用工具目录中的 Zig，`CABADGE_ZIG` 可以显式指定 Zig 可执行文件。`test_heart_rate.py` 需要 PlatformIO 下载的 ESP-IDF 头文件，`test_eaf_direct.py` 需要一次完成的板端构建暂存，所以要先运行一次板端构建。保留原生产 C/测试桩检查，不启动 UI 模拟器，不连接实板。USB 探针会访问设备，仅在明确安排实板测试时运行。
 
-GitHub Actions 在 Windows 和 Ubuntu 上自动运行仓库完整性、回归、发布修订、构建配置、工作台、framing 和不依赖构建暂存的 C 宿主检查。完整板端编译以及 `test_heart_rate.py`、`test_eaf_direct.py` 仍按任务在本地运行；CI 不替代显示、手势、撕裂、无线或长稳验收。
+GitHub Actions 在 Windows 和 Ubuntu 上自动运行仓库完整性、回归、发布修订、构建配置、工作台、framing 和不依赖构建暂存的 C 宿主检查。单独的 Windows 板端任务通过 PlatformIO 编译 ESP32-S3 固件，随后用同一次构建安装的 ESP-IDF 头文件和 EAF 组件运行 `test_heart_rate.py` 与 `test_eaf_direct.py`。CI 不烧录，也不替代显示、手势、撕裂、无线或长稳验收。
 
 ## 工作台与发布
 

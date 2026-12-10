@@ -7,6 +7,7 @@ import tempfile
 import unittest
 import zipfile
 
+import external_artifacts
 import prepare
 
 
@@ -47,6 +48,44 @@ class ReleaseChecks(unittest.TestCase):
         manifest = self.release / 'MANIFEST.json'
         manifest.write_text(json.dumps({'button_revision': 'R2', 'assembly_variant': 'CUP_BUTTON_ONLY', 'files': files}))
         (self.release / 'SHA256SUMS.txt').write_text(''.join(f"{p['sha256']}  {p['path']}\n" for p in files) + digest(manifest.read_bytes()) + '  MANIFEST.json\n')
+
+    def separate_cad_fixture(self):
+        sources = {}
+        specs = []
+        for name in sorted(external_artifacts.CAD_NAMES):
+            path = self.release / name
+            raw = path.read_bytes()
+            sources[name] = raw
+            specs.append({'path': name, 'bytes': len(raw), 'sha256': digest(raw)})
+            path.unlink()
+        self.rehash()
+        manifest = self.release / 'MANIFEST.json'
+        doc = json.loads(manifest.read_text())
+        doc['cad_published_separately'] = True
+        manifest.write_text(json.dumps(doc))
+        sums = self.release / 'SHA256SUMS.txt'
+        data = ''.join(line + '\n' for line in sums.read_text().splitlines()
+                       if not line.endswith('  MANIFEST.json'))
+        sums.write_text(data + digest(manifest.read_bytes()) + '  MANIFEST.json\n')
+        return {'enclosure_downloads': specs}, sources
+
+    def test_separate_cad_is_verified_after_materialization(self):
+        catalog, sources = self.separate_cad_fixture()
+        self.assertIn('external', prepare.verify_enclosure(self.release)['cad_archive_check'])
+        work = self.root / 'materialized'
+        work.mkdir()
+        staged = external_artifacts.hydrate_enclosure(
+            self.release, work, catalog=catalog, fetch=lambda item: sources[item['path']])
+        self.assertEqual(prepare.verify_enclosure(staged)['cad_archive_check'], 'verified')
+        self.assertFalse(any((self.release / name).exists() for name in sources))
+
+    def test_separate_cad_rejects_corrupt_download(self):
+        catalog, _ = self.separate_cad_fixture()
+        work = self.root / 'invalid'
+        work.mkdir()
+        with self.assertRaisesRegex(ValueError, 'Size/SHA-256 mismatch'):
+            external_artifacts.hydrate_enclosure(
+                self.release, work, catalog=catalog, fetch=lambda _: b'corrupt')
 
     def test_valid_r2_retains_pending_physical_acceptance(self):
         self.assertFalse(prepare.verify_enclosure(self.release)['physical_acceptance'])
@@ -176,7 +215,10 @@ class ReleaseChecks(unittest.TestCase):
     def firmware(self):
         source = self.root / 'source'
         (source / 'firmware-v7').mkdir(parents=True)
-        (source / 'firmware-v7/version.json').write_text('{"version":"7.9.23-timetiles-fix"}')
+        (source / 'firmware-v7/version.json').write_text(json.dumps({
+            'version': '7.9.23-timetiles-fix',
+            'reference_release': {'tag': 'v1.3.0-rc.1', 'firmware_version': '7.9.23-timetiles-fix', 'tag_source_matches_firmware': False},
+        }))
         subprocess.run(['git', 'init', '-q', str(source)], check=True)
         subprocess.run(['git', '-C', str(source), 'add', '.'], check=True)
         subprocess.run(['git', '-C', str(source), '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'fixture'], check=True)
@@ -193,7 +235,10 @@ class ReleaseChecks(unittest.TestCase):
 
     def test_firmware_commit_version_and_hashes(self):
         folder, source, meta = self.firmware()
-        self.assertEqual(prepare.verify_firmware(folder, source)['source_commit'], meta['source_commit'])
+        receipt = prepare.verify_firmware(folder, source)
+        self.assertEqual(receipt['source_commit'], meta['source_commit'])
+        self.assertEqual(receipt['reference_release']['tag'], 'v1.3.0-rc.1')
+        self.assertFalse(receipt['reference_release']['tag_source_matches_firmware'])
 
     def test_dirty_build_cannot_be_published(self):
         folder, source, meta = self.firmware()

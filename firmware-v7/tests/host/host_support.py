@@ -6,7 +6,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 REPOSITORY = ROOT.parent
-BUILD_ROOT = Path(os.environ.get('CABADGE_BUILD_ROOT') or ('F:/CABadgeBuild' if os.name == 'nt' else '~/.cache/cabadge')).expanduser().resolve()
+BUILD_ROOT = Path(os.environ.get('CABADGE_BUILD_ROOT') or '~/.cache/cabadge').expanduser().resolve()
 CHECKOUT_ID = hashlib.sha256(str(REPOSITORY).lower().encode()).hexdigest()[:12]
 TEST_TEMP = BUILD_ROOT / 'temp' / ('host-' + CHECKOUT_ID)
 TEST_TEMP.mkdir(parents=True, exist_ok=True)

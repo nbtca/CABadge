@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "snapshot_root": "apps",
+  "production_root": "firmware-v7",
+  "mirrors": {
+    "grok": [
+      "ui/generate_grok.py",
+      "ui/grok.c",
+      "ui/grok.h",
+      "ui/grok_data.h",
+      "ui/grok_source/LICENSE",
+      "ui/grok_source/data.json",
+      "ui/grok_source/source.json"
+    ],
+    "mc-map": [
+      "usb_screen/device/src/map_cache.c",
+      "usb_screen/device/src/map_cache.h",
+      "usb_screen/device/src/map_lane_policy.h",
+      "usb_screen/device/src/map_perf.c",
+      "usb_screen/device/src/map_perf.h",
+      "usb_screen/device/src/map_png.c",
+      "usb_screen/device/src/map_png.h",
+      "usb_screen/device/src/pngle/LICENSE",
+      "usb_screen/device/src/pngle/SOURCE.md",
+      "usb_screen/device/src/pngle/miniz.c",
+      "usb_screen/device/src/pngle/miniz.h",
+      "usb_screen/device/src/pngle/pngle.c",
+      "usb_screen/device/src/pngle/pngle.h"
+    ],
+    "timetiles": [
+      "ui/timetiles.c",
+      "ui/timetiles.h",
+      "ui/timetiles/core.c",
+      "ui/timetiles/core.h",
+      "ui/timetiles/effects.c",
+      "ui/timetiles/effects.h",
+      "ui/timetiles/raster.c",
+      "ui/timetiles/raster.h",
+      "ui/timetiles/readable_timer_helpers.c",
+      "ui/timetiles/readable_timer_helpers.h",
+      "ui/timetiles/timetiles_assets.h"
+    ]
+  },
+  "portable_snapshot_examples": {
+    "mc-map": {
+      "usb_screen/device/src/app_service.c": "地图快照保留地图及共享校时接口；整机版本另有游戏存档及不同的内存检查节奏。",
+      "ui/apps.c": "发布快照保留宿主菜单边界，不要求与整机应用壳同步。"
+    },
+    "pokemon": {
+      "usb_screen/device/src/ble_service.c": "此快照保留游戏互通接口；整机 BLE 拥有更广的管理与连接职责。"
+    }
+  }
+}

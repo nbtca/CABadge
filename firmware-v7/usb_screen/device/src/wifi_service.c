@@ -3,6 +3,7 @@
 #include "management.h"
 #include "esp_wifi.h"
 #include "esp_event.h"
+#include "esp_random.h"
 #include "esp_netif.h"
 #include "esp_timer.h"
 #include "nvs.h"
@@ -17,7 +18,7 @@ static nvs_handle_t storage;
 static bool initialized,connecting,ignore_disconnect,scanning;
 static unsigned retries;
 static int last_error;
-static bool manual_disconnect,hotspot_started_wifi;
+static bool manual_disconnect,hotspot_started_wifi,hotspot_running;
 static char pending_ssid[33],pending_password[64];
 /* Eight successful personal/open networks, most recently used first. */
 typedef struct {char ssid[33],password[64];} saved_network_t;
@@ -41,7 +42,7 @@ static int visible_count;
 static esp_netif_t *station,*access_point;
 bool wifi_wallpaper_hotspot_active(void){
     wifi_mode_t mode;
-    return initialized&&state->wifi_enabled&&esp_wifi_get_mode(&mode)==ESP_OK&&mode==WIFI_MODE_APSTA;
+    return initialized&&hotspot_running&&state->wifi_enabled&&esp_wifi_get_mode(&mode)==ESP_OK&&mode==WIFI_MODE_APSTA;
 }
 
 void wifi_wallpaper_address(char *ip,size_t n){
@@ -49,24 +50,65 @@ void wifi_wallpaper_address(char *ip,size_t n){
     if(station&&esp_netif_is_netif_up(station)&&esp_netif_get_ip_info(station,&info)==ESP_OK&&info.ip.addr)
         snprintf(ip,n,IPSTR,IP2STR(&info.ip));
 }
-esp_err_t wifi_wallpaper_hotspot(bool on,const char *name,const char *password){
-    (void)password;
+esp_err_t wifi_wallpaper_hotspot(bool on,const char *name,char password[WALLPAPER_HOTSPOT_PASSWORD_SIZE]){
     if(!initialized)return ESP_ERR_INVALID_STATE;
-    if(on){
-        if(!access_point)access_point=esp_netif_create_default_wifi_ap();
-        if(!access_point)return ESP_ERR_NO_MEM;
-        esp_err_t rc=esp_wifi_set_mode(WIFI_MODE_APSTA);if(rc!=ESP_OK)return rc;
-        wifi_config_t config={0};snprintf((char*)config.ap.ssid,sizeof(config.ap.ssid),"%s",name);
-        config.ap.ssid_len=strlen(name);config.ap.channel=6;config.ap.max_connection=2;config.ap.authmode=WIFI_AUTH_OPEN;
-        rc=esp_wifi_set_config(WIFI_IF_AP,&config);if(rc!=ESP_OK){esp_wifi_set_mode(WIFI_MODE_STA);return rc;}
-        if(!state->wifi_enabled){rc=esp_wifi_start();if(rc!=ESP_OK){esp_wifi_set_mode(WIFI_MODE_STA);return rc;}hotspot_started_wifi=true;state->wifi_enabled=true;badge_ui_refresh();}
-        return ESP_OK;
+    if(!on){
+        esp_err_t rc=esp_wifi_set_mode(WIFI_MODE_STA);
+        if(rc!=ESP_OK)return rc;
+        hotspot_running=false;
+        if(password)memset(password,0,WALLPAPER_HOTSPOT_PASSWORD_SIZE);
+        if(hotspot_started_wifi){
+            rc=esp_wifi_stop();hotspot_started_wifi=false;
+            if(rc==ESP_OK){
+                state->wifi_enabled=false;state->wifi_connected=0;state->wifi_rssi=-127;
+                manual_disconnect=true;badge_ui_refresh();
+            }
+        }
+        return rc;
     }
-    esp_err_t rc=esp_wifi_set_mode(WIFI_MODE_STA);
-    if(rc==ESP_OK&&hotspot_started_wifi){
-        rc=esp_wifi_stop();hotspot_started_wifi=false;state->wifi_enabled=false;state->wifi_connected=0;state->wifi_rssi=-127;
-        manual_disconnect=true;badge_ui_refresh();
+    if(!password||!name)return ESP_ERR_INVALID_ARG;
+    if(hotspot_running)return ESP_ERR_INVALID_STATE;
+    memset(password,0,WALLPAPER_HOTSPOT_PASSWORD_SIZE);
+    wifi_config_t config={0};
+    size_t n=strlen(name);
+    if(!n||n>sizeof(config.ap.ssid))return ESP_ERR_INVALID_ARG;
+    if(!access_point)access_point=esp_netif_create_default_wifi_ap();
+    if(!access_point)return ESP_ERR_NO_MEM;
+
+    /* Keep the radio in STA while obtaining entropy; never bring up an AP
+       before its fresh WPA2 config has been accepted. */
+    bool wifi_was_enabled=state->wifi_enabled;
+    esp_err_t rc;
+    if(!wifi_was_enabled){
+        rc=esp_wifi_set_mode(WIFI_MODE_STA);if(rc!=ESP_OK)return rc;
+        rc=esp_wifi_start();if(rc!=ESP_OK)return rc;
     }
+    static const char alphabet[]="23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+    for(size_t i=0;i<WALLPAPER_HOTSPOT_PASSWORD_SIZE-1;i++)password[i]=alphabet[esp_random()&31u];
+    rc=esp_wifi_stop();
+    if(rc!=ESP_OK){memset(password,0,WALLPAPER_HOTSPOT_PASSWORD_SIZE);return rc;}
+    connecting=false;scanning=false;ignore_disconnect=false;retries=0;reconnect_at=0;
+    state->wifi_connected=0;state->wifi_rssi=-127;
+
+    memcpy(config.ap.ssid,name,n);config.ap.ssid_len=n;config.ap.channel=6;config.ap.max_connection=2;
+    config.ap.authmode=WIFI_AUTH_WPA2_PSK;
+    config.ap.pairwise_cipher=WIFI_CIPHER_TYPE_CCMP;
+    memcpy(config.ap.password,password,WALLPAPER_HOTSPOT_PASSWORD_SIZE);
+    rc=esp_wifi_set_mode(WIFI_MODE_APSTA);
+    if(rc==ESP_OK)rc=esp_wifi_set_config(WIFI_IF_AP,&config);
+    memset(&config,0,sizeof(config));
+    if(rc==ESP_OK)rc=esp_wifi_start();
+    if(rc!=ESP_OK){
+        memset(password,0,WALLPAPER_HOTSPOT_PASSWORD_SIZE);
+        /* Restore the previous STA-only state only after its mode is accepted. */
+        esp_err_t restored=esp_wifi_set_mode(WIFI_MODE_STA);
+        state->wifi_enabled=wifi_was_enabled&&restored==ESP_OK&&esp_wifi_start()==ESP_OK;
+    }else{
+        hotspot_running=true;hotspot_started_wifi=!wifi_was_enabled;state->wifi_enabled=true;
+    }
+    if(wifi_was_enabled&&state->wifi_enabled&&!manual_disconnect&&*pending_ssid)
+        connecting=esp_wifi_connect()==ESP_OK;
+    badge_ui_refresh();
     return rc;
 }
 enum { SCAN_DONE=1,CONNECTED,DISCONNECTED };
@@ -111,7 +153,9 @@ static void connect_network(const char *ssid,const char *password){
 }
 static void enable(bool on){
     if(!initialized){state->wifi_enabled=false;badge_ui_refresh();return;}
+    if(on&&state->wifi_enabled)return;
     state->wifi_enabled=on;connecting=false;scanning=false;ignore_disconnect=false;hotspot_started_wifi=false;manual_disconnect=!on;
+    if(!on)hotspot_running=false;
     if(on){
         reconnect_at=0;
         last_error=esp_wifi_start();if(last_error!=ESP_OK){state->wifi_enabled=false;badge_ui_wifi_message("Wi-Fi 启动失败");}
@@ -189,6 +233,9 @@ void wifi_service_poll(void){
             badge_ui_wifi_message(saved?"已连接，已记住此网络":"已连接；网络信息未保存");
         }else if(value==DISCONNECTED){
             if(ignore_disconnect){ignore_disconnect=false;continue;}
+            /* A deferred disconnect from the SoftAP radio restart can be
+               delivered after STA has already re-associated. */
+            wifi_ap_record_t active;if(esp_wifi_sta_get_ap_info(&active)==ESP_OK)continue;
             state->wifi_connected=0;state->wifi_rssi=-127;badge_ui_refresh();
             if(manual_disconnect){connecting=false;last_error=0;badge_ui_wifi_message("已断开");continue;}
             if(state->wifi_enabled&&*pending_ssid&&retries++<2){
