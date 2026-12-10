@@ -97,7 +97,6 @@ GIF 和视频需先在电脑端转为 EAF，设备不会直接播放原文件。
   <sub>宣传图 · 多角度外观，不代表实物测量结果</sub>
 </p>
 
-**带标注的实物照片：待补充（TODO，标出按键、USB 口和天线位置）。**
 
 ## 如何开始复刻
 
@@ -129,7 +128,7 @@ BOM 保留 `DRAFT` 状态；V2.1 尚未附配套制造 ZIP，需从实际选用�
 
 - 开始前读[贡献指南](CONTRIBUTING.md)。
 - 在 [Issues](https://github.com/nbtca/CABadge/issues) 提报问题、分享实板记录或建议功能。涉及漏洞请按[安全说明](SECURITY.md)私下报告。
-- 联系方式：待补充（TODO）。
+- 联系方式：邮箱contact@egger.works
 
 ## 致谢
 
