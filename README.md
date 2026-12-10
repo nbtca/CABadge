@@ -52,7 +52,7 @@ GIF/视频需先在电脑端转换为 EAF，设备不直接播放 GIF/视频。�
 
 **自行编译请使用 `main`。** `v1.3.0-rc.1` 标签的自动 `Source code (zip)` 是旧源码快照，与其 7.9.23 固件附件不对应；[下载说明](docs/REPRODUCE.md#1-下载固件与配套硬件)解释各文件的用途。
 
-实测结果见[首板测试记录](首板测试记录.md)，待验证项目见[实板复测跟踪](https://github.com/nbtca/CABadge/issues/10)。
+实测结果见[首板测试记录](docs/hardware/首板测试记录.md)，待验证项目见[实板复测跟踪](https://github.com/nbtca/CABadge/issues/10)。
 
 ## 硬件概览
 
@@ -67,7 +67,7 @@ GIF/视频需先在电脑端转换为 EAF，设备不直接播放 GIF/视频。�
 
 1. **选定版本**：从上方表格分别选择 PCB、外壳与固件。
 2. **准备器件和板子**：按[BOM 说明](hardware/bom/README.md)核对采购，从所选 PCB 工程导出并检查制造文件。
-3. **焊接与上电**：按[分阶段检查表](焊接与分阶段上电检查_首板.md)调试；V2.1 新增电路的检查要求见[完整复刻说明](docs/REPRODUCE.md#4-分阶段焊接与首次上电)。
+3. **焊接与上电**：按[分阶段检查表](docs/hardware/焊接与分阶段上电检查_首板.md)调试；V2.1 新增电路的检查要求见[完整复刻说明](docs/REPRODUCE.md#4-分阶段焊接与首次上电)。
 4. **安装固件**：按[烧录步骤](docs/REPRODUCE.md#5-烧录所选版本固件)核对版本、备份需要的数据并安装；已有同版设备可从这一步开始。
 5. **验证与装配**：检查显示、触摸、壁纸及连接，再按[外壳装配说明](hardware/enclosure/releases/V11_V2_1_20261020/ASSEMBLY.md)完成组装。
 
@@ -75,7 +75,7 @@ BOM 保留 `DRAFT` 状态；V2.1 尚未附配套制造 ZIP，需从实际选用�
 
 ## 继续开发
 
-板端使用 ESP-IDF / PlatformIO 与 LVGL 9.4.0，当前构建流程面向 Windows、Python 3.10+ 和 PowerShell 7。环境由 `tools/bootstrap.ps1` 安装；`CABADGE_BUILD_ROOT` 可配置工具目录，默认 `F:\CABadgeBuild`。详细操作见[构建说明](docs/BUILD.md)与[开发约定](docs/DEVELOPMENT.md)。
+板端使用 ESP-IDF / PlatformIO 与 LVGL 9.4.0，当前构建流程面向 Windows、Python 3.10+ 和 PowerShell 7。环境由 `tools/bootstrap.ps1` 安装；`CABADGE_BUILD_ROOT` 可配置工具目录，默认使用用户目录下的 `~/.cache/cabadge`。详细操作见[构建说明](docs/BUILD.md)与[开发约定](docs/DEVELOPMENT.md)。
 
 | 目录 | 内容 |
 | --- | --- |

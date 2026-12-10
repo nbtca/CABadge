@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 from pathlib import Path
@@ -14,12 +15,25 @@ BUILD = ROOT / 'firmware-v7/usb_screen/build.ps1'
 
 class BuildConfiguration(unittest.TestCase):
     def config(self, *args, env=None, ok=True):
-        result = subprocess.run(['pwsh', '-NoProfile', '-File', str(BUILD), '-ConfigurationOnly', *args],
-                                text=True, encoding="utf-8", capture_output=True, env=env)
+        # PowerShell can otherwise use the active Windows console code page
+        # for redirected output (for example, CP936 on a Chinese checkout).
+        def quote(value):
+            return "'" + str(value).replace("'", "''") + "'"
+
+        self.assertEqual(len(args) % 2, 0)
+        named = []
+        for flag, value in zip(args[::2], args[1::2]):
+            self.assertIn(flag, ('-BuildVariant', '-MemberName'))
+            named.extend((flag, quote(value)))
+        call = " ".join([quote(BUILD), '-ConfigurationOnly', *named])
+        script = '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); & ' + call
+        encoded = base64.b64encode(script.encode('utf-16-le')).decode('ascii')
+        result = subprocess.run(['pwsh', '-NoProfile', '-EncodedCommand', encoded],
+                                capture_output=True, env=env)
         if not ok:
             self.assertNotEqual(result.returncode, 0, result.stdout)
             return
-        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", errors="replace"))
         return json.loads(result.stdout)
 
     def test_default_identity_and_isolated_paths(self):
@@ -27,9 +41,15 @@ class BuildConfiguration(unittest.TestCase):
         self.assertEqual(cfg['version'], json.loads((ROOT/'firmware-v7/version.json').read_text())['version'])
         self.assertEqual(cfg['member_name'], 'Egger')
         self.assertEqual(cfg['build_variant'], '')
-        self.assertNotEqual(Path(cfg['stage']), Path('F:/CABadgeBuild/staging/usb-screen-v7-idf61'))
+        self.assertEqual(Path(cfg['build_root']), BUILD_ROOT)
+        self.assertTrue(Path(cfg['stage']).is_relative_to(BUILD_ROOT))
         self.assertNotEqual(Path(cfg['export']), ROOT/'outputs/cabadge-v7.9.23-timetiles-fix')
         self.assertTrue(Path(cfg['export']).is_relative_to(ROOT/'outputs'))
+
+    def test_default_root_is_in_user_home(self):
+        env = dict(os.environ)
+        env.pop('CABADGE_BUILD_ROOT', None)
+        self.assertEqual(Path(self.config(env=env)['build_root']), Path.home() / '.cache' / 'cabadge')
 
     def test_custom_identity_has_separate_stage_and_output(self):
         default = self.config()

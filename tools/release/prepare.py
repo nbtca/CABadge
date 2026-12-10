@@ -1,5 +1,6 @@
 """Verify and package existing CABadge deliverables; never access a device."""
 from pathlib import Path
+import tempfile
 import argparse
 import hashlib
 import json
@@ -52,12 +53,14 @@ def verify_enclosure(directory):
         sums.add(name)
     if sums != listed | {'MANIFEST.json'}:
         raise ValueError('SHA256SUMS does not cover the complete release')
-    result = verify_enclosure_revision(directory, manifest)
+    separate_cad = manifest.get('cad_published_separately') is True
+    result = verify_enclosure_revision(directory, manifest, separate_cad=separate_cad)
+    result['cad_archive_check'] = 'external (run external_artifacts.py)' if separate_cad else 'verified'
     result['payload_files'] = len(listed)
     return result
 
 
-def verify_enclosure_revision(directory, manifest):
+def verify_enclosure_revision(directory, manifest, *, separate_cad=False):
     if manifest.get('button_revision') != 'R2':
         raise ValueError('Expected button revision R2')
     if manifest.get('assembly_variant') != 'CUP_BUTTON_ONLY':
@@ -81,8 +84,13 @@ def verify_enclosure_revision(directory, manifest):
             required.update(f'V11_{name}.SLDPRT' for name in ['Cup', 'Screen', 'Battery', 'Insulator', 'BackLiner', 'PCB_reference'])
         else:
             required = {'CABadge_V11_V2_1_Assembly.step', 'V11_Button_R2.step', 'V11_Cup.step'}
+        path = directory / f'cad/CABadge_V11_V2_1-{kind}.zip'
+        if separate_cad:
+            if path.exists() or part not in expected or not assembly_hashes:
+                raise ValueError(f'Inconsistent separately published {kind} CAD proof')
+            continue
         try:
-            with zipfile.ZipFile(directory / f'cad/CABadge_V11_V2_1-{kind}.zip') as archive:
+            with zipfile.ZipFile(path) as archive:
                 names = archive.namelist()
                 if len(names) != count or set(names) != required or archive.testzip() is not None:
                     raise ValueError(f'Incomplete {kind} archive')
@@ -103,7 +111,7 @@ def verify_enclosure_revision(directory, manifest):
 def refresh_manifest(directory):
     directory = Path(directory).resolve()
     manifest = read_json(directory / 'MANIFEST.json')
-    verify_enclosure_revision(directory, manifest)
+    verify_enclosure_revision(directory, manifest, separate_cad=manifest.get('cad_published_separately') is True)
     files = []
     for path in sorted(directory.rglob('*')):
         if path.is_file() and path.relative_to(directory).as_posix() not in ['MANIFEST.json', 'SHA256SUMS.txt']:
@@ -159,13 +167,21 @@ def verify_firmware(directory, source_root=ROOT, source_ref='HEAD'):
     for name in ['bootloader.bin', 'partitions.bin', 'firmware.bin', 'firmware.elf']:
         if digest(payload(directory, name)) != meta['hashes'].get(name):
             raise ValueError(f'Firmware artifact hash mismatch: {name}')
-    return {'kind': 'firmware', 'source_commit': commit, 'firmware_version': version, 'hardware_test': meta.get('hardware_test', 'PENDING')}
+    return {'kind': 'firmware', 'source_commit': commit, 'firmware_version': version,
+            'reference_release': config.get('reference_release'),
+            'hardware_test': meta.get('hardware_test', 'PENDING')}
 
 
 def export_package(directory, output, kind, source_root=ROOT, source_ref='HEAD'):
     directory, output = Path(directory).resolve(), Path(output).resolve()
     if output.is_relative_to(directory):
         raise ValueError('Output must not be inside the source release directory')
+    if kind == 'enclosure' and read_json(directory / 'MANIFEST.json').get('cad_published_separately') is True:
+        from external_artifacts import hydrate_enclosure
+
+        with tempfile.TemporaryDirectory(prefix='cabadge-package-') as work:
+            staged = hydrate_enclosure(directory, work)
+            return export_package(staged, output, kind, source_root, source_ref)
     receipt = verify_enclosure(directory) if kind == 'enclosure' else verify_firmware(directory, source_root, source_ref)
     output.parent.mkdir(parents=True, exist_ok=True)
     if output.exists() or output.with_suffix(output.suffix + '.sha256').exists():

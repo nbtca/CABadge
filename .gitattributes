@@ -1,0 +1,30 @@
+# Consistent source checkouts regardless of core.autocrlf.
+* text=auto eol=lf
+
+# Batch files retain CRLF in the working tree.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# As-built hardware records and exports are checked by byte-level fingerprints.
+hardware/** -text !eol
+
+# Upstream PNG/DEFLATE sources have byte-level provenance hashes in SOURCE.md.
+**/pngle/miniz.c -text !eol
+**/pngle/miniz.h -text !eol
+**/pngle/pngle.c -text !eol
+**/pngle/pngle.h -text !eol
+
+# Preserve binary bytes, even if a payload resembles text.
+*.zip binary !eol
+*.epro binary !eol
+*.epro2 binary !eol
+*.pdf binary !eol
+*.png binary !eol
+*.jpg binary !eol
+*.jpeg binary !eol
+*.webp binary !eol
+*.gif binary !eol
+*.rgb565 binary !eol
+*.eaf binary !eol
+*.bin binary !eol
+*.elf binary !eol

@@ -1,6 +1,6 @@
 param([string]$Python = 'python')
 $ErrorActionPreference = 'Stop'
-$buildRoot = if ($env:CABADGE_BUILD_ROOT) { [IO.Path]::GetFullPath($env:CABADGE_BUILD_ROOT) } elseif ($IsWindows) { 'F:\CABadgeBuild' } else { Join-Path $HOME '.cache/cabadge' }
+$buildRoot = if ($env:CABADGE_BUILD_ROOT) { [IO.Path]::GetFullPath($env:CABADGE_BUILD_ROOT) } else { Join-Path $HOME '.cache/cabadge' }
 $env:TEMP = $env:TMP = Join-Path $buildRoot 'temp'
 $env:PIP_CACHE_DIR = Join-Path $buildRoot 'pip-cache'
 New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null

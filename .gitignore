@@ -1,9 +1,11 @@
 # Reproduction sources and required documentation only; local artifacts stay ignored.
 /*
 !/.gitignore
+!/.gitattributes
 !/README.md
 !/LICENSE
 !/AGENTS.md
+!/SECURITY.md
 !/docs/
 !/firmware-v7/
 !/apps/

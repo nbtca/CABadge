@@ -22,8 +22,8 @@
     },
     {
       "path": "tests/host/host_support.py",
-      "bytes": 1012,
-      "sha256": "830fe80f9fd5f1e1e06c9107055fda6b40c3addfc8619b251789397442a251f3",
+      "bytes": 951,
+      "sha256": "2aebcf81f3dc6f4cfc06cdd8cbac84ea60ffe29a96d9288bbe70568a8bf6a70e",
       "source": "firmware-v7/tests/host/host_support.py"
     },
     {
@@ -52,14 +52,14 @@
     },
     {
       "path": "ui/apps.h",
-      "bytes": 1080,
-      "sha256": "fccf04b8dfda8c12ea944ebc813949ab71eeeba581b754ec66b6260c9cdec93b",
+      "bytes": 1060,
+      "sha256": "b678e365596e47c2175c12d2f12d2f73dad63be3075d07ee6d6a4bc6a92445e1",
       "source": "firmware-v7/ui/apps.h"
     },
     {
       "path": "ui/badge_ui.h",
-      "bytes": 5565,
-      "sha256": "75fc79500addfb6604f83dc26b422383b4e7b29c4b8a6d3b7939bf8a59224721",
+      "bytes": 5432,
+      "sha256": "98cac1a05d981d5b5491880fb7ce22bd44cf0baceec1bb4e53a114a805571b9c",
       "source": "firmware-v7/ui/badge_ui.h",
       "source_snapshot": "Generic 7.9.25-poke-duel header before member-card customization"
     },

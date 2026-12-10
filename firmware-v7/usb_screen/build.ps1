@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $firmware = Split-Path $PSScriptRoot
 $repository = Split-Path $firmware
-$buildRoot = if ($env:CABADGE_BUILD_ROOT) { [IO.Path]::GetFullPath($env:CABADGE_BUILD_ROOT) } elseif ($IsWindows) { 'F:\CABadgeBuild' } else { Join-Path $HOME '.cache/cabadge' }
+$buildRoot = if ($env:CABADGE_BUILD_ROOT) { [IO.Path]::GetFullPath($env:CABADGE_BUILD_ROOT) } else { Join-Path $HOME '.cache/cabadge' }
 $baseVersion = (Get-Content -Raw -LiteralPath (Join-Path $firmware 'version.json') | ConvertFrom-Json).version
 if ($baseVersion -notmatch '^\d+\.\d+\.\d+(?:-[a-z0-9-]+)?$') { throw 'Invalid firmware version.' }
 if ($BuildVariant -and ($BuildVariant -cnotmatch '^[a-z0-9][a-z0-9-]{0,47}$' -or $BuildVariant -match '^(default|con|prn|aux|nul|com[0-9]|lpt[0-9])$')) { throw 'Use a safe lowercase build variant (1..48 letters, digits, hyphens).' }
@@ -143,14 +143,14 @@ Copy-Item -LiteralPath (Join-Path $firmware 'assets\wallpapers\live_test.eaf.tim
     sdk='ESP-IDF 6.1; PlatformIO espressif32 7.1.3; framework-espidf 4.60100.0'
     memory='Octal PSRAM 80 MHz; data cache 32 KB / 64-byte line; PSRAM boot memtest enabled; official SPI DMA queue depth 2, maximum chunk 32 rows'
     ui='Native horizontal wallpaper paging; blue member card; interruptible navigation; down control/up functions'
-    management='P0 management protocol; UI v7: direct local management without access code; local HTTP status/control; BLE GATT Status/Control; no BLE image transfer'
+    management='P0 management protocol; UI v7: on-device management window; WPA2 for direct hotspot; no additional HTTP access code; local HTTP status/control; BLE GATT Status/Control; no BLE image transfer'
     display='360x360 RGB565; semantic bridge v1; legacy USB pixel transport removed'
     actual_lcd='ST77916 QSPI 40MHz; two RGB565 PARTIAL draw buffers in PSRAM; shared 16-row internal staging prevents large automatic bounce buffers; official esp_lvgl_adapter 0.7.1 / esp_lcd_st77916 2.0.2, CS-held esp_lcd SPI DMA, queue depth 2 / 32-row chunks; GUI core1 priority4; TE unconnected, tear-free not guaranteed; CST816 touch; BL GPIO1 squared 0..1023/1024; CHG_ALLOW GPIO38 LOW'
     timetiles='TimeTiles reconstructed core/assets; large 330px clock composition, 11x13 grid/9px tiles; quiet back/more chrome, date calibration shortcut and modes/settings in More; larger countdown; exclusive effects canvas/full-height Code Rain; double cycles six saved themes, canvas/title triple resolves before double, shared shake event drives TIME TILES FLY; six alarms/private NVS/shared SNTP unchanged; no new task/display path; user manual physical acceptance pending'
     fluidbox='MIT eMUQI upstream 75d0c076; five modes/1200 particles; round 360px geometry; PSRAM BSS + two native RGB565 images; background sim/render tasks, GUI-owned presentation; SC7A20 acceleration only, no angular inertia; TE unavailable; USB type41/sub12 mode0..4/reset5'
     radio='Wi-Fi; existing NimBLE peripheral CABadge plus one outbound central; standard Heart Rate 0x180D/0x2A37 Notify, 30s stale, selected-peer reconnect 2..30s; no new task or BLE framework; physical test pending'
     motion='SC7A20 400Hz +/-2g HR/BDU, GUI reads latest XYZ at ~100Hz; hardware XYZ double-click 250mg, pulse80ms, interval80-480ms, click-only HPF; stable face-down1200ms sleep/face-up300ms auto-wake; Grok tilt/temporary shake and gravity-ball; no page/photo change; physical axes/flip passed, revised real-shell taps pending acceptance'
-    wallpaper='USB and direct local HTTP RGB565 upload; 31-image library in expanded 0x8f0000 partition at 0x710000; legacy migration; open direct hotspot'
+    wallpaper='USB and direct local HTTP RGB565 upload; 31-image library in expanded 0x8f0000 partition at 0x710000; legacy migration; WPA2-protected direct hotspot'
     eaf_emote_prototype=($env:CABADGE_EAF_EMOTE -eq '1')
     eaf_interpolation_experiment=($env:CABADGE_EAF_INTERPOLATE -eq '1')
     eaf_interpolation='Experimental USB type41/sub11 OFF/ON, nonpersistent and default OFF; adjacent native RGB565 50/50 channel blend; 2 extra PSRAM source frames (518400 bytes); one inserted frame per gap, split original duration, no version bump; source decode/blend/staging/submit/final-DMA/work and completed-frame interval measured separately; no optical flow, unchanged 40MHz QSPI/16-row DMA path'

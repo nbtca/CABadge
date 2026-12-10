@@ -84,7 +84,7 @@ static struct {int owner;uint32_t session,size,crc,offset,generation;int64_t tou
 static uint8_t *pending,*display_pixels;
 static bool changed,storage_ok,http_ok,hotspot;
 static lv_image_dsc_t picture;
-static char ap_name[24],ap_password[13],notice[80];
+static char ap_name[24],ap_password[WALLPAPER_HOTSPOT_PASSWORD_SIZE],notice[80];
 static int phase,last_error;
 static uint32_t received;
 static QueueHandle_t completed;
@@ -213,9 +213,9 @@ void wallpaper_stop_hotspot(void){
 static void hotspot_toggle(void){
     if(wallpaper_busy()){snprintf(notice,sizeof(notice),"上传中，请稍后切换");return;}
     hotspot=wifi_wallpaper_hotspot_active();
-    ap_password[0]=0;
     esp_err_t rc=wifi_wallpaper_hotspot(!hotspot,ap_name,ap_password);
-    if(rc==ESP_OK){hotspot=!hotspot;snprintf(notice,sizeof(notice),"%s",hotspot?"手机连接热点后扫码上传":"直连热点已关闭");}
+    hotspot=wifi_wallpaper_hotspot_active();
+    if(rc==ESP_OK){snprintf(notice,sizeof(notice),"%s",hotspot?"手机连接热点后扫码上传":"直连热点已关闭");}
     else snprintf(notice,sizeof(notice),"热点切换失败，请重试");
 }
 void wallpaper_info(char *json,size_t n){
@@ -497,6 +497,7 @@ void wallpaper_service_poll(void){
     static int64_t last;int64_t now=esp_timer_get_time();
     if(now-last>1000000){
         hotspot=wifi_wallpaper_hotspot_active();
+        if(!hotspot&&ap_password[0])memset(ap_password,0,sizeof(ap_password));
         last=now;char ip[24],url[128];wifi_wallpaper_address(ip,sizeof(ip));
         snprintf(url,sizeof(url),"http://%s/",hotspot?"192.168.4.1":ip);
         badge_wallpaper_update((*ip||hotspot)&&http_ok?url:"",hotspot,ap_name,ap_password,

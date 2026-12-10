@@ -14,7 +14,7 @@ void badge_panel_cancel(lv_obj_t *p){if(p){if(direct_panel==p){badge_ui_direct_p
 static void cached_text(lv_obj_t *label,const char *text){
     if(strcmp(lv_label_get_text(label),text)){ui_transition_cache_invalidate(label);lv_label_set_text(label,text);}
 }
-static lv_obj_t *wall_panel,*wall_qr,*wall_address,*wall_message,*wall_ap_label;
+static lv_obj_t *wall_panel,*wall_qr,*wall_address,*wall_message,*wall_ap_label,*wall_password;
 static void (*wall_hotspot)(void);
 static char wall_url[128];
 /* Legacy PC adapter hooks: phone management is directly available now. */
@@ -63,9 +63,11 @@ void badge_wallpaper_create(lv_obj_t *parent){
     button(wall_panel,"‹",85,36,44,44,wall_back);label(wall_panel,"手机管理",132,36,152,&font24,UI_TEXT);
     wall_message=label(wall_panel,"连接 Wi-Fi 或开启直连热点",57,74,246,&font14,UI_MUTED);
     lv_obj_set_style_text_align(wall_message,LV_TEXT_ALIGN_CENTER,0);
-    wall_qr=lv_qrcode_create(wall_panel);lv_qrcode_set_size(wall_qr,136);lv_obj_set_pos(wall_qr,112,97);
+    wall_qr=lv_qrcode_create(wall_panel);lv_qrcode_set_size(wall_qr,126);lv_obj_set_pos(wall_qr,117,95);
     lv_qrcode_set_quiet_zone(wall_qr,true);
     lv_obj_set_style_border_width(wall_qr,6,0);lv_obj_set_style_border_color(wall_qr,lv_color_white(),0);
+    wall_password=label(wall_panel,"",66,229,228,&font14,UI_TEXT);
+    lv_obj_set_style_text_align(wall_password,LV_TEXT_ALIGN_CENTER,0);
     wall_address=label(wall_panel,"",66,251,228,&font14,UI_TEXT);lv_obj_set_style_text_align(wall_address,LV_TEXT_ALIGN_CENTER,0);
     lv_obj_t *ap=button(wall_panel,"开启直连热点",90,275,180,44,wall_toggle);wall_ap_label=lv_obj_get_child(ap,0);
     lv_obj_add_flag(wall_qr,LV_OBJ_FLAG_HIDDEN);badge_wallpaper_hide();ui_transition_cache_register(wall_panel,false);ui_transition_cache_identify(wall_panel,32);
@@ -79,8 +81,11 @@ void badge_wallpaper_update(const char *url,bool hotspot,const char *name,const 
         else lv_obj_add_flag(wall_qr,LV_OBJ_FLAG_HIDDEN);
     }
     cached_text(wall_ap_label,hotspot?"关闭直连热点":"开启直连热点");
-    if(hotspot){cached_text(wall_message,name);cached_text(wall_address,"http://192.168.4.1");}
-    else {cached_text(wall_message,*message?message:*url?"手机扫码，选择照片":"先连接 Wi-Fi");
+    if(hotspot){
+        char detail[32];snprintf(detail,sizeof(detail),"密码: %s",password);
+        cached_text(wall_message,name);cached_text(wall_password,detail);cached_text(wall_address,"http://192.168.4.1");
+    }else {
+        cached_text(wall_password,"");cached_text(wall_message,*message?message:*url?"手机扫码，选择照片":"先连接 Wi-Fi");
         char address[40];size_t n=strcspn(url,"#");snprintf(address,sizeof(address),"%.*s",(int)n,url);cached_text(wall_address,address);}
 }
 static void cancel(lv_event_t *e){

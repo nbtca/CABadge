@@ -17,21 +17,21 @@
     },
     {
       "path": "ui/badge_ui.h",
-      "bytes": 5565,
-      "sha256": "75fc79500addfb6604f83dc26b422383b4e7b29c4b8a6d3b7939bf8a59224721",
+      "bytes": 5432,
+      "sha256": "98cac1a05d981d5b5491880fb7ce22bd44cf0baceec1bb4e53a114a805571b9c",
       "source": "firmware-v7/ui/badge_ui.h",
       "source_snapshot": "Generic 7.9.25-poke-duel header before member-card customization"
     },
     {
       "path": "ui/generate_grok.py",
-      "bytes": 1306,
-      "sha256": "24fdbb5928d942d3574de29cddf7287655a3f1bb7539f82cb2f52a3cbd2fa5c2",
+      "bytes": 1282,
+      "sha256": "5ab503ee997f57a8958a5e0eb5e9c5b69329c2261fde3b79691af3681cae4dd7",
       "source": "firmware-v7/ui/generate_grok.py"
     },
     {
       "path": "ui/grok.c",
-      "bytes": 11356,
-      "sha256": "0e87ff99929d8ebbbb34dafb6203e07d6954fc76034bbaaaba1cf5fdd9b3e5dd",
+      "bytes": 11213,
+      "sha256": "2a9ca7d4e7cb338edcbc8db17e242e9d77af92ac8d562ca4ebd5f2674dfecf93",
       "source": "firmware-v7/ui/grok.c"
     },
     {
@@ -42,8 +42,8 @@
     },
     {
       "path": "ui/grok_data.h",
-      "bytes": 34271,
-      "sha256": "79aaf900aeca787d656e3fd03cb8d303bc5fb1076ea02e9a12b10cfbd644094e",
+      "bytes": 34209,
+      "sha256": "b00d0bca70d806633b19ae06454662012d2cfe116e7a064a72696d8f5de2b912",
       "source": "firmware-v7/ui/grok_data.h"
     },
     {
@@ -54,14 +54,14 @@
     },
     {
       "path": "ui/grok_source/LICENSE",
-      "bytes": 1086,
-      "sha256": "628de66f2b2ea320fa234e8bdfe1818c9f1f9ae57f6dcdf7424d5b3f0405c9c4",
+      "bytes": 1065,
+      "sha256": "b8822ea9da7704044227a433c4d3be2cadfef48307c690b1699abb77604d3532",
       "source": "firmware-v7/ui/grok_source/LICENSE"
     },
     {
       "path": "ui/grok_source/source.json",
-      "bytes": 270,
-      "sha256": "56d853f6180df3d1ac270c95817876cfb898ffaf05809effe30b810dc86fb732",
+      "bytes": 266,
+      "sha256": "38629e7786dccbe0f269b56a0ae028608157e5b715675ea59db19a6e66c763c2",
       "source": "firmware-v7/ui/grok_source/source.json"
     },
     {

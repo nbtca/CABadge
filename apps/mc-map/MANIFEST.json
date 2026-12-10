@@ -17,8 +17,8 @@
     },
     {
       "path": "tests/host/host_support.py",
-      "bytes": 1012,
-      "sha256": "830fe80f9fd5f1e1e06c9107055fda6b40c3addfc8619b251789397442a251f3",
+      "bytes": 951,
+      "sha256": "2aebcf81f3dc6f4cfc06cdd8cbac84ea60ffe29a96d9288bbe70568a8bf6a70e",
       "source": "firmware-v7/tests/host/host_support.py"
     },
     {
@@ -41,20 +41,20 @@
     },
     {
       "path": "ui/apps.c",
-      "bytes": 12967,
-      "sha256": "62ec2b9d63b934312fa6d7b074d01adefbbc7a933ef205787a30f306fd36acf8",
+      "bytes": 12767,
+      "sha256": "86116ee2d783ce0c67a388dedecbf732d97e7f833a91749f67d60f46952e0128",
       "source": "firmware-v7/ui/apps.c"
     },
     {
       "path": "ui/apps.h",
-      "bytes": 1080,
-      "sha256": "fccf04b8dfda8c12ea944ebc813949ab71eeeba581b754ec66b6260c9cdec93b",
+      "bytes": 1060,
+      "sha256": "b678e365596e47c2175c12d2f12d2f73dad63be3075d07ee6d6a4bc6a92445e1",
       "source": "firmware-v7/ui/apps.h"
     },
     {
       "path": "ui/badge_ui.h",
-      "bytes": 5565,
-      "sha256": "75fc79500addfb6604f83dc26b422383b4e7b29c4b8a6d3b7939bf8a59224721",
+      "bytes": 5432,
+      "sha256": "98cac1a05d981d5b5491880fb7ce22bd44cf0baceec1bb4e53a114a805571b9c",
       "source": "firmware-v7/ui/badge_ui.h",
       "source_snapshot": "Generic 7.9.25-poke-duel header before member-card customization"
     },
@@ -84,50 +84,50 @@
     },
     {
       "path": "ui/ui_transition_cache.h",
-      "bytes": 2561,
-      "sha256": "0ddcdb1810886ae76a7520a527ad4ad831f102e4d663cbc3d4bff0ff4cceb208",
+      "bytes": 2514,
+      "sha256": "ec7e856fdd5e60200939c28e6504854b213170ecf3b2b5a385702e2131c71299",
       "source": "firmware-v7/ui/ui_transition_cache.h"
     },
     {
       "path": "usb_screen/device/src/app_service.c",
-      "bytes": 37130,
-      "sha256": "bf958e65fac8ccc6478d87041a60f5177342c49d1d9b39aa78047042805a108e",
+      "bytes": 36509,
+      "sha256": "40c19edbbb2429e7037a793b8d09590b808af15c50be63ba75020d234c5d7231",
       "source": "firmware-v7/usb_screen/device/src/app_service.c"
     },
     {
       "path": "usb_screen/device/src/map_cache.c",
-      "bytes": 2482,
-      "sha256": "f40baac866557feb4561bed83f9dd284aab8dcbe9892bfae6256898c207f7d4b",
+      "bytes": 2481,
+      "sha256": "3a0481b1e9a66a1083b00ddd6e48a8e55a4a9c8328be8fa81c38986ada64f401",
       "source": "firmware-v7/usb_screen/device/src/map_cache.c"
     },
     {
       "path": "usb_screen/device/src/map_cache.h",
-      "bytes": 1053,
-      "sha256": "f2a8f69e63ae215591ab8e86886f71cca75ce8db8241e5970053bc597d79c187",
+      "bytes": 1036,
+      "sha256": "e42144ee6bbd82493d197d3310ac7ca2cec0968ca59de9f1ab46d0c53e38d083",
       "source": "firmware-v7/usb_screen/device/src/map_cache.h"
     },
     {
       "path": "usb_screen/device/src/map_lane_policy.h",
-      "bytes": 842,
-      "sha256": "7cbf8d72758af7b57f4afd7d0d9d8c918247873b787940eec701916a2d97139c",
+      "bytes": 827,
+      "sha256": "678393f76f9455ae7ab41df062bb72589eb3c770cfb84898b9fd29dad3569ee4",
       "source": "firmware-v7/usb_screen/device/src/map_lane_policy.h"
     },
     {
       "path": "usb_screen/device/src/map_perf.c",
-      "bytes": 3358,
-      "sha256": "8ae08364b7ad5a701e6dc7ec92776e0113dc5189a1bb73e023003be01cb78309",
+      "bytes": 3303,
+      "sha256": "faec2f10a9d16bf322d3fb0c82c79b95cdae383dc47a460385026bbb04e8f046",
       "source": "firmware-v7/usb_screen/device/src/map_perf.c"
     },
     {
       "path": "usb_screen/device/src/map_perf.h",
-      "bytes": 1396,
-      "sha256": "7b7773ec00266db3a344bdd6bd779d5b791f67217129186fee06ab6c226ad42e",
+      "bytes": 1365,
+      "sha256": "f42475d407a131a4c365ecd60a9db3b8b36a1c2ab70857449be26b74fe81c018",
       "source": "firmware-v7/usb_screen/device/src/map_perf.h"
     },
     {
       "path": "usb_screen/device/src/map_png.c",
-      "bytes": 2972,
-      "sha256": "dcc3e35b64fcf82b8f8243f50d10468ccd1a67b52267e614863f8f67186d043a",
+      "bytes": 2911,
+      "sha256": "e2afc488ae85987fea67ced16845a70833a9bcfb58d7cf2d0d2652feae5e27e1",
       "source": "firmware-v7/usb_screen/device/src/map_png.c"
     },
     {
@@ -138,8 +138,8 @@
     },
     {
       "path": "usb_screen/device/src/physical_display.h",
-      "bytes": 1330,
-      "sha256": "ed98f7d4a29eba3338e18db6e4df647db2228f1e20995fdc2b433231470ad802",
+      "bytes": 1306,
+      "sha256": "bf70287544788918870bb00a51a102e3de1a4c19f8210433cd65817e7bb93610",
       "source": "firmware-v7/usb_screen/device/src/physical_display.h"
     },
     {
@@ -174,14 +174,14 @@
     },
     {
       "path": "usb_screen/device/src/pngle/SOURCE.md",
-      "bytes": 448,
-      "sha256": "97708d6bf2790480f40cd666a5a564cbfdc794ecc79bf74d1a8dab3f06903354",
+      "bytes": 443,
+      "sha256": "7abacd1c57b498bd56644a749f525094f6b9d2e567a5180eec81027c90a40af4",
       "source": "firmware-v7/usb_screen/device/src/pngle/SOURCE.md"
     },
     {
       "path": "usb_screen/device/src/wallpaper_service.h",
-      "bytes": 1514,
-      "sha256": "a216cab680cca8f1fd08adc168bd8657edec6ee71280293eeeab2d53604656d9",
+      "bytes": 1486,
+      "sha256": "71c28310eb0d831d9e39ca07f65ddc1e450ad23c01ae707e70987cb7d55dc01f",
       "source": "firmware-v7/usb_screen/device/src/wallpaper_service.h"
     }
   ]

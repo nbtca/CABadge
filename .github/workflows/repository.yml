@@ -28,8 +28,6 @@ jobs:
       PYTHONDONTWRITEBYTECODE: '1'
       PYTHONIOENCODING: utf-8
     steps:
-      - name: Preserve committed file bytes
-        run: git config --global core.autocrlf false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
@@ -47,10 +45,18 @@ jobs:
         run: python tools/repository/check_repository.py
       - name: Repository regression tests
         run: python tools/repository/test_repository.py
+      - name: Snapshot and version contracts
+        run: |
+          python tools/repository/check_contracts.py
+          if ($LASTEXITCODE) { throw 'Release and snapshot contract check failed.' }
+          python tools/repository/test_contracts.py
       - name: Release contracts
         run: python tools/release/test_prepare.py
       - name: Current enclosure revision
         run: python tools/release/prepare.py enclosure hardware/enclosure/releases/V11_V2_1_20261020 --check
+      - name: Published hardware artifacts
+        if: runner.os == 'Linux'
+        run: python tools/release/external_artifacts.py
       - name: Build configuration boundaries
         run: python firmware-v7/tests/host/test_build_config.py
       - name: Workbench contracts
@@ -64,4 +70,39 @@ jobs:
           foreach ($test in Get-ChildItem firmware-v7/tests/host/test_*.py, apps/*/tests/host/test_*.py | Where-Object Name -notin $skip) {
             python $test.FullName
             if ($LASTEXITCODE) { throw "$($test.FullName) failed" }
+          }
+
+  board-firmware:
+    name: ESP32-S3 firmware build and SDK-dependent tests
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONIOENCODING: utf-8
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.10'
+      - name: Configure isolated tool directory
+        run: '"CABADGE_BUILD_ROOT=$env:RUNNER_TEMP/cabadge" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append'
+      - name: Bootstrap toolchain and verified source dependencies
+        run: |
+          ./tools/bootstrap.ps1 -Python python
+          & (Join-Path $env:CABADGE_BUILD_ROOT 'venv/Scripts/python.exe') firmware-v7/setup_deps.py
+          if ($LASTEXITCODE) { throw 'Firmware source dependency setup failed.' }
+      - name: Compile physical firmware (without flashing)
+        run: ./firmware-v7/usb_screen/build.ps1
+      - name: Test production heart-rate and EAF code
+        run: |
+          $python = Join-Path $env:CABADGE_BUILD_ROOT 'venv/Scripts/python.exe'
+          foreach ($test in 'test_heart_rate.py','test_eaf_direct.py') {
+            & $python (Join-Path 'firmware-v7/tests/host' $test)
+            if ($LASTEXITCODE) { throw "$test failed" }
           }

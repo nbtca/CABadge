@@ -18,23 +18,13 @@
     },
     {
       "path": "README.md",
-      "bytes": 4163,
-      "sha256": "c57acfdf75c35a96ce188ad2463caf42ef2a9d4890058c01c4a16156cb408517"
-    },
-    {
-      "path": "cad/CABadge_V11_V2_1-STEP.zip",
-      "bytes": 26832459,
-      "sha256": "9b1867fc734eea8331fbbfd3358d312c3a81a7b17ce89b14ecce7cc75bd114fd"
-    },
-    {
-      "path": "cad/CABadge_V11_V2_1-SolidWorks.zip",
-      "bytes": 47756006,
-      "sha256": "bc40142591cc59d22f33691d1313467b0d1579ca189f9a8bee6e0311edf77bf2"
+      "bytes": 4460,
+      "sha256": "5df19dbf2566fcec03de03ee834f9af4b19f0e5b57212979eac1a91c29a0239a"
     },
     {
       "path": "cad/README.md",
-      "bytes": 437,
-      "sha256": "ab1cbe79b38a6c12d63d0c275760733c352752079d66032ab83154f626f73a49"
+      "bytes": 607,
+      "sha256": "82ca4e722072712e222f9fd680b69762b0f36dfc412a3bd54366826f72eab6c8"
     },
     {
       "path": "images/assembly-details.svg",
@@ -118,5 +108,6 @@
     }
   ],
   "assembly_revision": "CUP_BUTTON_20261029",
-  "assembly_variant": "CUP_BUTTON_ONLY"
+  "assembly_variant": "CUP_BUTTON_ONLY",
+  "cad_published_separately": true
 }

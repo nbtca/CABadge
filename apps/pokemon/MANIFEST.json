@@ -23,8 +23,8 @@
     },
     {
       "path": "tests/host/host_support.py",
-      "bytes": 1012,
-      "sha256": "830fe80f9fd5f1e1e06c9107055fda6b40c3addfc8619b251789397442a251f3",
+      "bytes": 951,
+      "sha256": "2aebcf81f3dc6f4cfc06cdd8cbac84ea60ffe29a96d9288bbe70568a8bf6a70e",
       "source": "firmware-v7/tests/host/host_support.py"
     },
     {
@@ -35,8 +35,8 @@
     },
     {
       "path": "ui/badge_ui.h",
-      "bytes": 5565,
-      "sha256": "75fc79500addfb6604f83dc26b422383b4e7b29c4b8a6d3b7939bf8a59224721",
+      "bytes": 5432,
+      "sha256": "98cac1a05d981d5b5491880fb7ce22bd44cf0baceec1bb4e53a114a805571b9c",
       "source": "firmware-v7/ui/badge_ui.h",
       "source_snapshot": "Generic 7.9.25-poke-duel header before member-card customization"
     },
@@ -54,8 +54,8 @@
     },
     {
       "path": "ui/pokemon.c",
-      "bytes": 18732,
-      "sha256": "e8a644cdd067d8d7d41f2d099780b240d4a733cf50c58f31acf20299fc5a6db8",
+      "bytes": 18423,
+      "sha256": "ed1c637fc029eeb2b8473fbfdbec10d95143a4095f6c5f086e3db4a1ff9f19f3",
       "source": "firmware-v7/ui/pokemon.c"
     },
     {
@@ -66,8 +66,8 @@
     },
     {
       "path": "ui/pokemon_art.c",
-      "bytes": 464059,
-      "sha256": "6214a290e8abfeb578c6e3c0cf2f4ebe70cca5edaecf49397741b65d741baa42",
+      "bytes": 464039,
+      "sha256": "71d09e94e85a04eb53b1eb1856a29497dc13f99f15aad7f227568da6c7960ecd",
       "source": "firmware-v7/ui/pokemon_art.c"
     },
     {
@@ -138,14 +138,14 @@
     },
     {
       "path": "ui/pokemon_sprites/sources.json",
-      "bytes": 2873,
-      "sha256": "0ff7319d7094f1b55dfef1596e40bfa338081cb4872a4b59bb65cc5217a5d9bf",
+      "bytes": 2823,
+      "sha256": "d59acd76c317090bdb65bbe3381b318c73f2d92af944761102da6de638310d37",
       "source": "firmware-v7/ui/pokemon_sprites/sources.json"
     },
     {
       "path": "usb_screen/device/src/ble_service.c",
-      "bytes": 36154,
-      "sha256": "cef580efc0de82e8d8982d143378683b7803961b3983f45560fed7051aa26719",
+      "bytes": 35566,
+      "sha256": "dd1fc25d56b19169c220598cf1af23842c9b9bda775d1a5fd10d4a0364171dd3",
       "source": "firmware-v7/usb_screen/device/src/ble_service.c"
     },
     {

@@ -1,0 +1,34 @@
+{
+  "enclosure_directory": "hardware/enclosure/releases/V11_V2_1_20261020",
+  "enclosure_downloads": [
+    {
+      "path": "cad/CABadge_V11_V2_1-STEP.zip",
+      "url": "https://github.com/nbtca/CABadge/releases/download/enclosure-v11-cup-button-20261029/CABadge_V11_V2_1-STEP.zip",
+      "bytes": 26832459,
+      "sha256": "9b1867fc734eea8331fbbfd3358d312c3a81a7b17ce89b14ecce7cc75bd114fd"
+    },
+    {
+      "path": "cad/CABadge_V11_V2_1-SolidWorks.zip",
+      "url": "https://github.com/nbtca/CABadge/releases/download/enclosure-v11-cup-button-20261029/CABadge_V11_V2_1-SolidWorks.zip",
+      "bytes": 47756006,
+      "sha256": "bc40142591cc59d22f33691d1313467b0d1579ca189f9a8bee6e0311edf77bf2"
+    }
+  ],
+  "fabrication_download": {
+    "url": "https://github.com/nbtca/CABadge/releases/download/v1.0/CABadge-v1.0-hardware-c7c59dff.zip",
+    "bytes": 575035,
+    "sha256": "c59f9902b3e8b1bc01efbb658cfaec0d6f63af1669e081d3d22a1546b237ed2e",
+    "members": [
+      {
+        "path": "JXBadge_EVT_20260909_c7c59dff_PCB.zip",
+        "bytes": 564297,
+        "sha256": "05483e675097e62539e266a895df819c6233df136710901881709c98bf55bbf1"
+      },
+      {
+        "path": "JXBadge_EVT_20260909_c7c59dff_TOP_STENCIL.zip",
+        "bytes": 4011,
+        "sha256": "f9fb356776ffc127470c2ba91e57aef1417c062c763e93aa609b5aad70f9fba3"
+      }
+    ]
+  }
+}

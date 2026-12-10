@@ -65,16 +65,6 @@
       "sha256": "980ac4ed0e10abe328e140653ee455dbd3a2e54394e2abf941433cfc0f86122f"
     },
     {
-      "path": "JXBadge_EVT_20260909_c7c59dff_PCB.zip",
-      "bytes": 564297,
-      "sha256": "05483e675097e62539e266a895df819c6233df136710901881709c98bf55bbf1"
-    },
-    {
-      "path": "JXBadge_EVT_20260909_c7c59dff_TOP_STENCIL.zip",
-      "bytes": 4011,
-      "sha256": "f9fb356776ffc127470c2ba91e57aef1417c062c763e93aa609b5aad70f9fba3"
-    },
-    {
       "path": "stencil/JXBadge_V1-Edge_Cuts.gm1",
       "bytes": 668,
       "sha256": "479da9ba865f0b8ebff046a60a030ece3243547e6dd375ce9c3971e49f53e244"
@@ -216,8 +206,13 @@
     },
     {
       "path": "下单说明.md",
-      "bytes": 5553,
-      "sha256": "d163c88de3d0f8aba60c257bf23df1d222f57267e3de4b2cd0a24642cb0d1e3d"
+      "bytes": 5900,
+      "sha256": "ecde1506342a1a6df57cfa85aa729cb1387c5382b834f55e0add4652c5e6f347"
     }
+  ],
+  "published_hardware_url": "https://github.com/nbtca/CABadge/releases/download/v1.0/CABadge-v1.0-hardware-c7c59dff.zip",
+  "fabrication_archive_list": [
+    "JXBadge_EVT_20260909_c7c59dff_PCB.zip",
+    "JXBadge_EVT_20260909_c7c59dff_TOP_STENCIL.zip"
   ]
 }

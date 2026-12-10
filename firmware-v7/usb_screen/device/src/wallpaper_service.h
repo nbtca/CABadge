@@ -22,7 +22,8 @@ void wallpaper_status(int *phase,int *error,uint32_t *received);
 void wallpaper_stop_hotspot(void);
 int wallpaper_finish_async(uint32_t session);
 bool wallpaper_finish_result(uint32_t *session,int *result);
-esp_err_t wifi_wallpaper_hotspot(bool on,const char *name,const char *password);
+#define WALLPAPER_HOTSPOT_PASSWORD_SIZE 13 /* 12 base32 characters and NUL */
+esp_err_t wifi_wallpaper_hotspot(bool on,const char *name,char password[WALLPAPER_HOTSPOT_PASSWORD_SIZE]);
 void wifi_wallpaper_address(char *ip,size_t n);
 bool wifi_wallpaper_hotspot_active(void);
 #endif

@@ -107,7 +107,7 @@ def run(port, cancel, progress=lambda message: None, lcd=False, audit=False, man
                         if row.get('done') is not True:
                             raise ValueError('设备未确认采样完成')
                         started = False
-                        result = summarize(rows, lcd) 
+                        result = summarize(rows, lcd)
                         folder = ROOT.parent / 'outputs' / 'performance'
                         folder.mkdir(parents=True, exist_ok=True)
                         target = folder / (datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f') + '.json')
