@@ -66,6 +66,7 @@ jobs:
       - name: C host checks
         run: |
           $env:CABADGE_ZIG = python -c "import ziglang, pathlib; print(next(pathlib.Path(ziglang.__file__).parent.glob('zig*')))"
+          # Heart-rate and EAF tests need NimBLE headers and staged EAF decoder sources from the board-firmware job.
           $skip = 'test_build_config.py','test_workbench.py','test_heart_rate.py','test_eaf_direct.py'
           foreach ($test in Get-ChildItem firmware-v7/tests/host/test_*.py, apps/*/tests/host/test_*.py | Where-Object Name -notin $skip) {
             python $test.FullName
