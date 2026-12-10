@@ -22,7 +22,7 @@ See the [build guide](docs/BUILD.md) and [installation guide](docs/REPRODUCE.md)
 ## 项目状态
 
 > [!IMPORTANT]
-> **BOM 仍为 DRAFT；V2.1 暂无配套制造 ZIP；实板验证进行中。** V2.1 制造资料需从实际选用的工程导出，不能用 V1 冻结制造包代替。进度见[首板测试记录](docs/hardware/首板测试记录.md)和[实板复测跟踪（Issue #10）](https://github.com/nbtca/CABadge/issues/10)。 各版资料见[版本与资料对应](#版本与资料对应)。
+> **V2.1 已完成装机，部分功能仍在复测；BOM 仍为草案，配套制造 ZIP 尚未发布。** V2.1 制造资料需从实际选用的工程导出，不能用 V1 冻结制造包代替。进度见[首板测试记录](docs/hardware/首板测试记录.md)和[实板复测跟踪（Issue #10）](https://github.com/nbtca/CABadge/issues/10)。 各版资料见[版本与资料对应](#版本与资料对应)。
 
 ## 重要提醒
 
