@@ -10,7 +10,7 @@ parser.add_argument('--output-dir',type=Path,default=ROOT,
                     help='Write ui/assets.c and resources/wallpapers/ under this directory.')
 output=parser.parse_args().output_dir
 chars=set(chr(c) for c in range(32,127))
-for path in [ROOT/'ui/badge_ui.c', ROOT/'ui/wifi_panel.c', ROOT/'usb_screen/device/src/wifi_service.c', ROOT/'usb_screen/device/src/ble_service.c', ROOT/'usb_screen/device/src/wallpaper_service.c']:
+for path in [ROOT/'ui/badge_ui.c', ROOT/'ui/wifi_panel.c', ROOT/'usb_screen/device/src/wifi_service.c', ROOT/'usb_screen/device/src/ble_service.c', ROOT/'usb_screen/device/src/wallpaper_service.c', ROOT/'usb_screen/device/src/main.c']:
     chars.update(c for c in path.read_text(encoding='utf-8') if 127<ord(c)<65535)
 chars.update(c for c in (ROOT/'ui/apps.c').read_text(encoding='utf-8') if 127<ord(c)<65535)
 # Retain existing status/error glyphs used by runtime messages.

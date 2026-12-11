@@ -46,7 +46,7 @@ New-Item -ItemType Directory -Force -Path $env:TEMP,$stage,(Join-Path $stage 'sr
 # One manifest owns both staging and the recorded input fingerprints.
 $copy = [ordered]@{}
 foreach ($file in Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'device') -File -Recurse | Sort-Object FullName) { $copy[$file.FullName] = [IO.Path]::GetRelativePath((Join-Path $PSScriptRoot 'device'),$file.FullName) }
-foreach ($name in 'ui_transition_cache.c','ui_transition_cache.h','ui_transition_compositor.c','ui_transition_compositor.h','badge_ui.c','badge_ui.h','heart_rate.h','battery_policy.h','wifi_panel.c','assets.c','apps.c','apps.h','motion.h','miner.c','miner.h','app_assets.c','grok.c','grok.h','grok_data.h','fluidbox.c','fluidbox.h','timetiles.c','timetiles.h') { $copy[(Join-Path $firmware "ui\$name")] = "src\ui\$name" }
+foreach ($name in 'ui_transition_cache.c','ui_transition_cache.h','ui_transition_compositor.c','ui_transition_compositor.h','badge_ui.c','badge_ui.h','heart_rate.h','battery_policy.h','charge_policy.h','wifi_panel.c','assets.c','apps.c','apps.h','motion.h','miner.c','miner.h','app_assets.c','grok.c','grok.h','grok_data.h','fluidbox.c','fluidbox.h','timetiles.c','timetiles.h') { $copy[(Join-Path $firmware "ui\$name")] = "src\ui\$name" }
 foreach ($directory in 'timetiles','fluidbox') {
     foreach ($file in Get-ChildItem -LiteralPath (Join-Path $firmware "ui\$directory") -File -Recurse | Sort-Object FullName) { $copy[$file.FullName] = 'src\ui\' + [IO.Path]::GetRelativePath((Join-Path $firmware 'ui'),$file.FullName) }
 }

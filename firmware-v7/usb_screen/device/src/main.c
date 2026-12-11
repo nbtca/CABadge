@@ -17,15 +17,20 @@
 #include "wallpaper_service.h"
 #include "eaf_wallpaper.h"
 #include "management.h"
+#include "telemetry_log.h"
 #include "driver/gpio.h"
 #include "driver/usb_serial_jtag.h"
 #include "esp_timer.h"
+#include "esp_rom_sys.h"
 #include "esp_heap_caps.h"
 #include "esp_psram.h"
 #include "esp_adc/adc_oneshot.h"
 #include "esp_adc/adc_cali.h"
 #include "esp_adc/adc_cali_scheme.h"
+#include "driver/temperature_sensor.h"
+#include "ui/charge_policy.h"
 #include "nvs_flash.h"
+#include <math.h>
 #include "nvs.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -41,7 +46,9 @@ uint32_t __wrap_lv_timer_handler(void){
     return delay;
 }
 
-static badge_state_t state={.brightness=70,.wallpaper_index=-1,.battery_mv=-1,.wifi_rssi=-127,.live=true,.wifi_enabled=true};
+static badge_state_t state={.brightness=70,.wallpaper_index=-1,.battery_mv=-1,.die_temp_c=-100,.wifi_rssi=-127,.live=true,.wifi_enabled=true};
+static temperature_sensor_handle_t die_sensor;
+static badge_charge_t charge;
 void wifi_service_init(badge_state_t *state);
 void wifi_service_poll(void);
 void ble_service_init(badge_state_t *state);
@@ -290,6 +297,7 @@ static void receive(uint8_t type,const uint8_t *data,size_t n,void *ctx){
             if(runtime_snapshot(usb_snapshot,8192))send_packet(42,usb_snapshot,strlen(usb_snapshot));
             return;
         }
+        if(type==48){if(n==1&&data[0]==1)telemetry_clear();if(telemetry_json(usb_snapshot,8192))send_packet(48,usb_snapshot,strlen(usb_snapshot));return;}
         if(type==BR_STATE&&n==0){if(management_json(usb_snapshot,8192))send_packet(BR_STATE,usb_snapshot,strlen(usb_snapshot));return;}
         if(type==BR_COMMAND){
             if(!br_command_valid(data,n)){if(n>=4){uint8_t ack[5];memcpy(ack,data,4);ack[4]=MG_INVALID;send_packet(BR_ACK,ack,5);}return;}
@@ -361,6 +369,32 @@ static void battery_init(void){
     if(adc_oneshot_config_channel(adc,adc_channel,&channel)!=ESP_OK){adc_oneshot_del_unit(adc);adc=NULL;return;}
     adc_cali_curve_fitting_config_t cal={.unit_id=unit,.chan=adc_channel,.atten=ADC_ATTEN_DB_6,.bitwidth=ADC_BITWIDTH_DEFAULT};
     adc_cali_create_scheme_curve_fitting(&cal,&calibration);
+    temperature_sensor_config_t sensor=TEMPERATURE_SENSOR_CONFIG_DEFAULT(-10,80);
+    if(temperature_sensor_install(&sensor,&die_sensor)!=ESP_OK||temperature_sensor_enable(die_sensor)!=ESP_OK)die_sensor=NULL;
+}
+static void health_update(int mv){
+    /* Wording sticks to glyphs already in the font subset. */
+    char line[96],battery[24]="电量 --",runtime[48],warning[32]="";
+    if(mv>=0)snprintf(battery,sizeof(battery),"电量 %.2f V",mv/1000.0);
+    unsigned minutes=(unsigned)(esp_timer_get_time()/60000000);
+    if(minutes<60)snprintf(runtime,sizeof(runtime),"已运行 %u 分",minutes);
+    else snprintf(runtime,sizeof(runtime),"已运行 %u 小时 %u 分",minutes/60,minutes%60);
+    unsigned crashes=telemetry_abnormal_count();
+    if(crashes)snprintf(warning,sizeof(warning),"异常重启 %u 次",crashes);
+    snprintf(line,sizeof(line),"%s · %s",battery,runtime);
+    badge_ui_health(line,warning);
+}
+static void charge_update(int mv){
+    float celsius;
+    state.die_temp_c=die_sensor&&temperature_sensor_get_celsius(die_sensor,&celsius)==ESP_OK?(int)lroundf(celsius):-100;
+    /* Without a die reading the over-temperature guard cannot run, so keep charging off. */
+    bool allow=state.die_temp_c>-100&&badge_charge_sample(&charge,mv,state.die_temp_c,tick());
+    gpio_set_level(GPIO_NUM_38,allow);
+    state.usb_host=usb_serial_jtag_is_connected();
+    state.charge_allowed=allow;state.charge_pin=gpio_get_level(GPIO_NUM_38);state.charge_state=charge.state;state.charge_reason=charge.reason;state.charge_delta_mv=charge.delta_mv;
+    if(!charge.probing)telemetry_sample(mv,state.die_temp_c,state.usb_host,allow,badge_ui_is_asleep());
+    health_update(mv);
+    badge_ui_charge_state(charge.state==CHARGE_IDLE&&state.usb_host?CHARGE_USB_ONLY:charge.state);
 }
 bool wifi_service_rest(bool rest);
 bool ble_service_rest(bool rest);
@@ -379,13 +413,14 @@ static void radio_rest_poll(void){
     resting=true;
 }
 static void battery_update(void){
-    if(!adc||!calibration)return;
-    int sum=0,raw,mv;
-    for(int i=0;i<32;i++){if(adc_oneshot_read(adc,adc_channel,&raw)!=ESP_OK){state.battery_mv=-1;badge_ui_battery_sample(-1);return;}sum+=raw;}
-    if(adc_cali_raw_to_voltage(calibration,(sum+16)/32,&mv)==ESP_OK){
-        /* Frozen R36/R37 divider is 3:1; preserve user-confirmed gain of 1.0. */
-        state.battery_mv=mv*3;badge_ui_battery_sample(state.battery_mv);
-    }else {state.battery_mv=-1;badge_ui_battery_sample(-1);}
+    if(!adc||!calibration){charge_update(-1);return;}
+    int sum=0,raw,mv=-1;
+    for(int i=0;i<32;i++){if(adc_oneshot_read(adc,adc_channel,&raw)!=ESP_OK){sum=-1;break;}sum+=raw;}
+    /* Frozen R36/R37 divider is 3:1; preserve user-confirmed gain of 1.0. */
+    if(sum>=0&&adc_cali_raw_to_voltage(calibration,(sum+16)/32,&mv)==ESP_OK)mv*=3;else mv=-1;
+    /* The charge-off probe sample would draw the icon one band low every 20 s. */
+    if(!charge.probing){state.battery_mv=mv;badge_ui_battery_sample(mv);}
+    charge_update(mv);
 }
 static void service_poll(lv_timer_t *timer){
     (void)timer;static uint32_t battery_tick;int64_t poll_at=esp_timer_get_time();
@@ -421,7 +456,7 @@ static void service_poll(lv_timer_t *timer){
 }
 void app_main(void){
     gpio_set_level(GPIO_NUM_1,0);gpio_set_direction(GPIO_NUM_1,GPIO_MODE_OUTPUT);
-    gpio_set_level(GPIO_NUM_38,0);gpio_set_direction(GPIO_NUM_38,GPIO_MODE_OUTPUT);
+    gpio_set_direction(GPIO_NUM_38,GPIO_MODE_INPUT);gpio_set_pull_mode(GPIO_NUM_38,GPIO_PULLUP_ONLY);esp_rom_delay_us(2000);state.charge_probe_pullup=gpio_get_level(GPIO_NUM_38);gpio_set_pull_mode(GPIO_NUM_38,GPIO_PULLDOWN_ONLY);esp_rom_delay_us(2000);state.charge_probe_pulldown=gpio_get_level(GPIO_NUM_38);gpio_set_pull_mode(GPIO_NUM_38,GPIO_FLOATING);gpio_set_level(GPIO_NUM_38,0);gpio_set_direction(GPIO_NUM_38,GPIO_MODE_INPUT_OUTPUT);
     if(!esp_psram_is_initialized())return;
     if(nvs_flash_init()==ESP_OK&&nvs_open("badge_ui",NVS_READWRITE,&settings)==ESP_OK){
         int32_t value;
@@ -454,7 +489,7 @@ void app_main(void){
     lv_timer_set_period(lv_display_get_refr_timer(display),16);
     lv_display_add_event_cb(display,probe_event,LV_EVENT_ALL,NULL);
     lv_obj_remove_style_all(lv_screen_active());lv_obj_remove_flag(lv_screen_active(),LV_OBJ_FLAG_SCROLLABLE);
-    badge_ui_create(lv_screen_active(),&state,save_settings);management_init(&state);battery_init();motion_service_init();wifi_service_init(&state);ble_service_init(&state);wallpaper_service_init();app_service_init();timetiles_init();
+    badge_ui_create(lv_screen_active(),&state,save_settings);management_init(&state);telemetry_init();battery_init();motion_service_init();wifi_service_init(&state);ble_service_init(&state);wallpaper_service_init();app_service_init();timetiles_init();
     physical_touch_init();
     esp_lv_adapter_touch_config_t input=ESP_LV_ADAPTER_TOUCH_DEFAULT_CONFIG(display,&touch_handle);
     input.callbacks.custom_touch_read=adapter_touch;
