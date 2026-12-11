@@ -1,5 +1,6 @@
 #ifndef BADGE_UI_H
 #define BADGE_UI_H
+#include "ancs_parse.h"
 #include "lvgl.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -48,6 +49,11 @@ typedef struct {
     bool enabled,advertising,scanning,connecting,inbound,outbound;
     int error,count;
     char inbound_address[18],outbound_address[18],outbound_name[33];
+    uint32_t passkey; /* nonzero while the phone waits for the 6-digit comparison */
+    int bonds;
+    bool encrypted,time_synced,notifications;
+    uint32_t notices,notification_errors;
+    int notification_error; /* last NimBLE or ATT status, for USB diagnosis */
     badge_ble_device_t devices[BADGE_BLE_DEVICES];
     badge_heart_rate_t heart_rate;
 } badge_ble_info_t;
@@ -56,8 +62,10 @@ typedef struct {
     void (*scan)(void);
     void (*connect)(const badge_ble_device_t *device);
     void (*disconnect)(bool outgoing);
+    void (*confirm)(bool accept);
+    void (*forget)(void);
 } badge_ble_actions_t;
-extern const lv_font_t font14, font18, font24, font36, font56;
+extern const lv_font_t font14, font18, font24, font36, font56, font_notice;
 extern const lv_image_dsc_t badge_logo;
 void badge_ui_click_guard(lv_event_t *event);
 void badge_ui_press(lv_obj_t *object,int width,int height);
@@ -72,6 +80,7 @@ void badge_ui_control_bind(void (*callback)(int operation,int value));
 void badge_ui_request(int operation,int value);
 bool badge_ui_select_wallpaper(int index);
 void badge_ui_notice(const char *message);
+void badge_ui_notification(const ancs_notice_t *notice);
 void badge_ui_connected(bool connected);
 void badge_ui_wall_pending(bool pending);
 void badge_ui_external_panel(lv_obj_t *panel,bool open);
@@ -106,6 +115,7 @@ void badge_wifi_refresh(void);
 void badge_ui_ble_bind(const badge_ble_actions_t *actions);
 void badge_ui_ble_update(const badge_ble_info_t *info);
 void badge_ui_ble_message(const char *message);
+void badge_ui_pairing(uint32_t passkey,void (*answer)(bool accept));
 void badge_ble_create(lv_obj_t *parent,badge_state_t *state);
 void badge_ble_open(void);
 void badge_ble_hide(void);

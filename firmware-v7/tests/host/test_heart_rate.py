@@ -44,7 +44,8 @@ static int locked;
 enum { BLE_HS_EDONE=14,BLE_HS_ENOENT=5,BLE_HS_EBUSY=15,BLE_HS_EINVAL=3,BLE_HS_EDISABLED=30,
  BLE_ERR_REM_USER_CONN_TERM=19,BLE_HCI_ADV_RPT_EVTYPE_ADV_IND=0,BLE_HCI_ADV_RPT_EVTYPE_DIR_IND=1,
  BLE_GAP_EVENT_SUBSCRIBE=3,BLE_GAP_EVENT_DISC,BLE_GAP_EVENT_DISC_COMPLETE,BLE_GAP_EVENT_CONNECT,
- BLE_GAP_EVENT_DISCONNECT,BLE_GAP_EVENT_ADV_COMPLETE,BLE_GAP_EVENT_NOTIFY_RX,BLE_GATT_CHR_PROP_NOTIFY=0x10 };
+ BLE_GAP_EVENT_DISCONNECT,BLE_GAP_EVENT_ADV_COMPLETE,BLE_GAP_EVENT_NOTIFY_RX,BLE_GAP_EVENT_PASSKEY_ACTION,BLE_GAP_EVENT_ENC_CHANGE,BLE_GAP_EVENT_REPEAT_PAIRING,
+ BLE_GAP_REPEAT_PAIRING_RETRY=1,BLE_SM_IOACT_NUMCMP=4,BLE_GATT_CHR_PROP_NOTIFY=0x10 };
 typedef struct {uint8_t type,val[6];} ble_addr_t;
 struct os_mbuf {uint8_t data[8];unsigned len;};
 #define OS_MBUF_PKTLEN(om) ((om)->len)
@@ -59,6 +60,9 @@ struct ble_gap_event {int type;union {
  struct {int status;uint16_t conn_handle;} connect;
  struct {struct ble_gap_conn_desc conn;int reason;} disconnect;
  struct {uint16_t conn_handle,attr_handle;struct os_mbuf *om;} notify_rx;
+ struct {uint16_t conn_handle;struct {uint8_t action;uint32_t numcmp;} params;} passkey;
+ struct {int status;uint16_t conn_handle;} enc_change;
+ struct {uint16_t conn_handle;} repeat_pairing;
 };};
 struct ble_hs_adv_fields {const ble_uuid16_t *uuids16;uint8_t num_uuids16;const ble_uuid32_t *uuids32;uint8_t num_uuids32;
  const ble_uuid128_t *uuids128;uint8_t num_uuids128;const uint8_t *svc_data_uuid16;uint8_t svc_data_uuid16_len;
@@ -84,6 +88,30 @@ static void ble_npl_callout_stop(struct ble_npl_callout *co){co->delay=0;}
 static void ble_npl_callout_reset(struct ble_npl_callout *co,unsigned ticks){co->delay=ticks;}
 static void management_close(void){}
 static void management_ble_disconnect(uint16_t conn){}
+/* iPhone pairing and CTS are exercised on the board; these stubs only let the shared GAP handler compile. */
+struct ble_sm_io {uint8_t action;bool numcmp_accept;};
+static uint16_t pairing_conn=BLE_HS_CONN_HANDLE_NONE,cts_start,cts_end;
+static int ble_gap_security_initiate(uint16_t conn){return 0;}
+static int ble_sm_inject_io(uint16_t conn,struct ble_sm_io *io){return 0;}
+static int ble_store_clear(void){return 0;}
+static int ble_store_util_delete_peer(const ble_addr_t *addr){return 0;}
+static const ble_uuid16_t cts_uuid=BLE_UUID16_INIT(0x1805);
+static struct {int64_t local_ms,at_us;int zone;bool fresh;} cts_pending;
+static void count_bonds(void){}
+static int cts_service(uint16_t conn,const struct ble_gatt_error *error,const struct ble_gatt_svc *svc,void *arg){return 0;}
+static void confirm(bool accept){}
+static void badge_ui_pairing(uint32_t passkey,void (*answer)(bool)){}
+static bool timetiles_set_clock(int64_t local_ms,int zone){return false;}
+static void badge_ui_notice(const char *message){}
+/* No ANCS service is found, so notifications reach the heart-rate path. */
+static uint16_t ancs_source,ancs_data;
+static void ancs_reset(void){}
+static void ancs_begin(uint16_t conn){}
+static void ancs_received(uint16_t attr,struct os_mbuf *om){}
+#include "ancs_parse.h"
+static ancs_notice_t ancs_pending;static bool ancs_fresh;
+static bool badge_ui_is_asleep(void){return false;}
+static void badge_ui_notification(const ancs_notice_t *notice){}
 static bool ble_gap_disc_active(void){return scan_active;}
 static bool ble_gap_adv_active(void){return false;}
 static int ble_gap_adv_stop(void){return 0;}

@@ -1,5 +1,6 @@
 #include "badge_ui.h"
 #include "battery_policy.h"
+#include "notification_style.h"
 #include "apps.h"
 #include "ui_transition_cache.h"
 #include "ui_transition_compositor.h"
@@ -66,6 +67,8 @@ static bool sleeping,connected,wall_pending,applying;
 static badge_battery_t battery={.level=-1};
 static int battery_drawn=-2,charge_shown=-1,charge_drawn=-1;
 static uint32_t toast_until,status_until,applied_until;
+static void notification_hide(void);
+static uint32_t notification_until;
 static lv_obj_t *slider_tail[2];
 static float tail_value[2],tail_from[2],tail_target[2];
 static uint32_t tail_at[2];
@@ -423,13 +426,75 @@ static void tick(lv_timer_t *t){
     }
     if(applied_until&&(int32_t)(now-applied_until)>=0){applied_until=0;if(current==2)badge_ui_page(0,true);}
     if(toast_until&&(int32_t)(now-toast_until)>=0){toast_until=0;shown(toast,false);}
+    if(notification_until&&(int32_t)(now-notification_until)>=0)notification_hide();
     if(battery.pending&&!toast_until&&!badge_ui_transition_active()&&!ui_transition_cache_direct_active()){
         badge_ui_notice("电量低，请充电");toast_until=now+5000;battery.pending=false;
     }
     if(status_until&&(int32_t)(now-status_until)>=0&&!drag.down){status_until=0;shown(status,false);}
     connection_cache_poll();
 }
+/* Pairing sheet: a full disc above every page, so the code is never hidden behind a panel. */
+static lv_obj_t *pairing,*pairing_code;
+static void (*pairing_answer)(bool);
+static void pairing_clicked(lv_event_t *e){
+    bool accept=(bool)(intptr_t)lv_event_get_user_data(e);void (*answer)(bool)=pairing_answer;
+    pairing_answer=NULL;shown(pairing,false);if(answer)answer(accept);
+}
+void badge_ui_pairing(uint32_t passkey,void (*answer)(bool)){
+    if(!passkey){pairing_answer=NULL;if(pairing)shown(pairing,false);return;}
+    if(!pairing){
+        pairing=box(lv_layer_top(),0,0,360,360,UI_BG,LV_RADIUS_CIRCLE);lv_obj_add_flag(pairing,LV_OBJ_FLAG_CLICKABLE);
+        center(pairing,"蓝牙配对",80,70,200,&font24,UI_TEXT);
+        pairing_code=center(pairing,"",40,122,280,&font56,UI_ACCENT);
+        center(pairing,"确认手机上显示相同的数字",50,204,260,&font18,UI_MUTED);
+        button(pairing,"取消",72,256,102,52,pairing_clicked,0);
+        primary(button(pairing,"配对",186,256,102,52,pairing_clicked,1));
+    }
+    char text[8];snprintf(text,sizeof(text),"%06lu",(unsigned long)(passkey%1000000));lv_label_set_text(pairing_code,text);
+    pairing_answer=answer;badge_ui_sleep(false);shown(pairing,true);lv_obj_move_foreground(pairing);
+}
 void badge_ui_notice(const char *m){if(!toast)return;lv_label_set_text(lv_obj_get_child(toast,0),m);shown(toast,true);lv_obj_move_foreground(toast);toast_until=lv_tick_get()+2200;wallpaper_playback();}
+/* Phone notification, after the Apple Watch short look: a black disc rises from the bottom rim
+ * with the app's colour disc on top. Moving the object, not its opacity, avoids a full-screen layer. */
+static lv_obj_t *notification,*notification_icon,*notification_initial,*notification_app,*notification_title,*notification_message;
+static void notification_y(void *o,int32_t y){lv_obj_set_y(o,y);}
+static void notification_gone(lv_anim_t *a){(void)a;shown(notification,false);wallpaper_playback();}
+static void notification_slide(bool in){
+    lv_anim_delete(notification,notification_y);
+    if(s->reduced_motion){lv_obj_set_y(notification,0);if(!in)notification_gone(NULL);return;}
+    lv_anim_t a;lv_anim_init(&a);lv_anim_set_var(&a,notification);lv_anim_set_exec_cb(&a,notification_y);
+    lv_anim_set_values(&a,lv_obj_get_y(notification),in?0:360);lv_anim_set_duration(&a,in?320:220);
+    lv_anim_set_path_cb(&a,in?lv_anim_path_ease_out:lv_anim_path_ease_in);
+    if(!in)lv_anim_set_completed_cb(&a,notification_gone);
+    lv_anim_start(&a);
+}
+static void notification_hide(void){
+    if(!notification_until)return;
+    notification_until=0;notification_slide(false);
+}
+static void notification_clicked(lv_event_t *e){(void)e;notification_hide();}
+void badge_ui_notification(const ancs_notice_t *n){
+    if(!notification){
+        notification=box(lv_layer_top(),0,360,360,360,0x000000,LV_RADIUS_CIRCLE);lv_obj_add_flag(notification,LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(notification,notification_clicked,LV_EVENT_SHORT_CLICKED,NULL);
+        notification_icon=box(notification,152,34,56,56,0,LV_RADIUS_CIRCLE);
+        notification_initial=center(notification_icon,"",0,0,56,&font_notice,0xFFFFFF);lv_obj_center(notification_initial);
+        notification_app=center(notification,"",80,100,200,&font_notice,0);
+        notification_title=center(notification,"",50,136,260,&font_notice,0xFFFFFF);
+        notification_message=center(notification,"",46,166,268,&font_notice,0x9A9AA0);
+        lv_label_set_long_mode(notification_message,LV_LABEL_LONG_MODE_DOTS);lv_obj_set_height(notification_message,4*23);
+        lv_obj_set_style_text_line_space(notification_message,2,0);
+        center(notification,"轻点关闭",120,290,120,&font_notice,0x48484A);
+    }
+    notification_style_t style=notification_style(n->app,n->category);
+    char initial[5]={0};memcpy(initial,style.name,notification_initial_bytes(style.name));
+    lv_obj_set_style_bg_color(notification_icon,lv_color_hex(style.color),0);lv_label_set_text(notification_initial,initial);
+    lv_label_set_text(notification_app,style.name);lv_obj_set_style_text_color(notification_app,lv_color_hex(style.color),0);
+    lv_label_set_text(notification_title,n->title[0]?n->title:style.name);lv_label_set_text(notification_message,n->message);
+    bool showing=notification_until!=0;
+    shown(notification,true);lv_obj_move_foreground(notification);notification_until=lv_tick_get()+8000;wallpaper_playback();
+    if(!showing)notification_slide(true);
+}
 static void commit_gallery(int to){
     applied_until=0;int direction=to>selection?1:to<selection?-1:0;
     if(!direction)return;
@@ -786,7 +851,7 @@ void badge_ui_tap_home(void){
     if(current==7){badge_ui_page(0,true);return;}
     badge_ui_page(display_index?7:0,true);
 }
-void badge_ui_sleep(bool asleep){if(asleep){ui_transition_cache_direct_end();direct_external=false;transition_input(false,99);}if(asleep)brightness_preview=-1;if(asleep&&current==8)badge_ui_page(display_index?7:0,false);sleeping=asleep;wallpaper_playback();badge_ui_perf_enable(perf_enabled);shown(sleep_cover,asleep);if(asleep){lv_obj_move_foreground(sleep_cover);shown(toast,false);shown(status,false);}last_tick=lv_tick_get();}
+void badge_ui_sleep(bool asleep){if(asleep){ui_transition_cache_direct_end();direct_external=false;transition_input(false,99);}if(asleep)brightness_preview=-1;if(asleep&&current==8)badge_ui_page(display_index?7:0,false);sleeping=asleep;wallpaper_playback();badge_ui_perf_enable(perf_enabled);shown(sleep_cover,asleep);if(asleep){lv_obj_move_foreground(sleep_cover);shown(toast,false);shown(status,false);}last_tick=lv_tick_get();if(asleep){notification_until=0;if(notification){lv_anim_delete(notification,notification_y);shown(notification,false);}}}
 bool badge_ui_is_asleep(void){return sleeping;}
 bool badge_ui_gallery_clean(void){return current==0&&lv_obj_has_flag(status,LV_OBJ_FLAG_HIDDEN);}
 void badge_ui_library(const int *ids,const lv_image_dsc_t *const *thumbs,const char *const *names,int n){
@@ -805,7 +870,7 @@ static void wallpaper_playback(void){
     extern int badge_panels_cache_page(void);
     bool visible=eaf_active&&!sleeping&&current==0&&display_motion.value==0&&drawer_motion.value==0&&drawer_motion.target==0
         &&!display_motion.moving&&!detail_motion.moving&&!drawer_motion.moving&&!(drag.down&&drag.moved)&&!perf_enabled&&lv_obj_has_flag(status,LV_OBJ_FLAG_HIDDEN)&&lv_obj_has_flag(toast,LV_OBJ_FLAG_HIDDEN)
-        &&!direct_external&&badge_panels_cache_page()<0;
+        &&(!notification||lv_obj_has_flag(notification,LV_OBJ_FLAG_HIDDEN))&&!direct_external&&badge_panels_cache_page()<0;
     bool moving=display_motion.moving||drawer_motion.moving||detail_motion.moving||(drag.down&&drag.moved&&drag.owner);
     if(eaf_active&&moving){wallpaper_freeze();return;}
     if(visible&&!ui_transition_cache_direct_active()&&!eaf_prewarm){

@@ -125,14 +125,14 @@
     },
     {
       "path": "ui/timetiles.c",
-      "bytes": 26815,
-      "sha256": "e5e0e314e5bcc90e9c1f248fe8306ef9ce0db08062a61f414084f9d49692f6d5",
+      "bytes": 27191,
+      "sha256": "ff8b78848e19f4a058f7e23b2ffd21eee0cecee6904ad5fd91f242c7e1532bf1",
       "source": "firmware-v7/ui/timetiles.c"
     },
     {
       "path": "ui/timetiles.h",
-      "bytes": 372,
-      "sha256": "92b227791ac142d76ce9184d8c1161f5b62ae4dac69b84db9838610adcd798a9",
+      "bytes": 519,
+      "sha256": "602d537b247d5c385bf73a6cee203513fc8f725337ed999eb7b57258f03173d6",
       "source": "firmware-v7/ui/timetiles.h"
     }
   ]
