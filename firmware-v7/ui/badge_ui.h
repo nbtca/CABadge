@@ -6,6 +6,7 @@
 #include "heart_rate.h"
 void badge_ui_connection_cache_stats(char *out,size_t size);
 void badge_ui_battery_sample(int mv);
+void badge_ui_charge_state(int state);
 /* Gallery UI; the action blue comes from the existing association mark. */
 #define UI_BG 0xF4F6F8
 #define UI_SURFACE 0xFFFFFF
@@ -20,6 +21,9 @@ typedef struct {
     bool reduced_motion;
     int wallpaper_index; /* 0 default, 1 ribbons, 2..32 persistent library IDs; persisted selection */
     int battery_mv;
+    int charge_state,charge_reason,charge_delta_mv,die_temp_c;
+    bool charge_allowed,charge_pin,usb_host;
+    int charge_probe_pullup,charge_probe_pulldown;
     int wifi_connected; /* -1 unknown, 0 disconnected, 1 connected */
     int ble_connected;
     int wifi_rssi;
@@ -133,3 +137,5 @@ bool badge_ui_direct_panel(lv_obj_t *panel,int x);
 void badge_ui_direct_panel_end(void);
 
 void badge_ui_storage(uint32_t total_bytes,uint32_t available_bytes,unsigned free_slots,bool valid);
+/* Second line is shown in red and stays empty when there is nothing to warn about. */
+void badge_ui_health(const char *status,const char *warning);

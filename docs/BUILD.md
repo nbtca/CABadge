@@ -13,7 +13,7 @@ pwsh -NoProfile -File tools/bootstrap.ps1 -Python python3
 
 工具目录由 `CABADGE_BUILD_ROOT` 指定。未设置时，各平台默认使用用户目录下的 `~/.cache/cabadge`（Windows 为 `%USERPROFILE%\.cache\cabadge`）；如需继续使用现有的 F 盘工具缓存，可显式设置 `CABADGE_BUILD_ROOT`。Windows 的解释器位于 `<工具目录>\venv\Scripts\python.exe`。TEMP、缓存、宿主测试和按工作树隔离的构建暂存都放在这个目录下。
 
-依赖固定在 [requirements-dev.txt](../tools/requirements-dev.txt)，包括 PlatformIO、Zig、pyserial、esptool 和 Pillow。`setup_deps.py` 把 LVGL 9.4.0 和固定提交的 OFL 字体下载到本工作树的 vendor 目录，并校验 SHA-256。生成资源已经入库，普通板端编译不需要重新生成。修改素材后，`firmware-v7/generate_assets.py` 用 `ui/logo.png` 和 `ui/wallpaper.png` 生成字库与图像 `ui/assets.c`，字形以入库版本为准，宿主检查锁定已审核的资源哈希；新增或调整素材时按[资源基线](../firmware-v7/ASSET_BASELINE.md)更新和验收。`firmware-v7/generate_app_assets.py` 把 `ui/app_assets/*.webp` 转成 `ui/app_assets.c`。依赖版本固定后，仍不保证不同系统编译出逐字节相同的固件。
+依赖固定在 [requirements-dev.txt](../tools/requirements-dev.txt)，包括 PlatformIO、Zig、pyserial、esptool 和 Pillow。`setup_deps.py` 把 LVGL 9.4.0 和固定提交的 OFL 字体下载到本工作树的 vendor 目录，并校验 SHA-256。生成资源已经入库，普通板端编译不需要重新生成。修改素材后，`firmware-v7/generate_assets.py` 用 `ui/logo.png` 和 `ui/wallpaper.png` 生成字库与图像 `ui/assets.c`，已入库的字形原样沿用，只为新出现的汉字光栅化，所以不同 Pillow 版本不会改动已有字形，宿主检查锁定已审核的资源哈希；新增或调整素材时按[资源基线](../firmware-v7/ASSET_BASELINE.md)更新和验收。`firmware-v7/generate_app_assets.py` 把 `ui/app_assets/*.webp` 转成 `ui/app_assets.c`。依赖版本固定后，仍不保证不同系统编译出逐字节相同的固件。
 
 ## 板端构建
 
@@ -27,7 +27,7 @@ pwsh -NoProfile -File firmware-v7/usb_screen/build.ps1
 
 脚本先解析唯一版本配置，生成 UI 与 CMake 版本，再按一份源清单复制和计算输入指纹。每次构建使用全新暂存目录，避免已删除的源文件残留参与编译；先前构建暂存保留供追查。`source_commit`、`source_dirty`、变体和构建参数写入输出 `verification.json`。输出为本工作树 `outputs/builds/<工作树标识>/` 下的独立时间戳目录，包含三个 BIN、ELF、有效 sdkconfig、壁纸测试资源和清单，不覆盖旧固件包。
 
-PlatformIO 固定 espressif32 7.1.3、framework-espidf 4.60100.0（ESP-IDF 6.1.0）；LVGL 9.4.0、Adapter 0.7.1、ST77916 2.0.2 等组件由清单和 dependencies.lock 约束。详细诊断、emote 与插帧构建使用独立配置目录，不能作为默认版本混用。
+PlatformIO 固定 espressif32 7.1.3、framework-espidf 4.60100.0（ESP-IDF 6.1.0）；LVGL 9.4.0、Adapter 0.7.1、ST77916 2.0.2 等组件由清单和 dependencies.lock 约束；锁文件与实际解析结果一致，组件缓存就绪后构建不再访问组件注册表。详细诊断、emote 与插帧构建使用独立配置目录，不能作为默认版本混用。
 
 `-ConfigurationOnly` 仅输出解析结果，不创建暂存或编译；定制姓名必须指定独立 `-BuildVariant`，示例见[开发约定](DEVELOPMENT.md)。
 
