@@ -57,7 +57,9 @@ void motion_service_poll(void){
     static uint32_t previous;
     uint32_t now=(uint32_t)(esp_timer_get_time()/1000);
     if(retrying){if(now-retry_at<1000)return;retrying=false;}
-    if(now-previous<10)return;
+    /* Asleep, only wake gestures matter. The hardware double click is reported over its 400 ms
+       window and a shake spans several samples, so 40 ms polling still sees both. */
+    if(now-previous<(badge_ui_is_asleep()?40u:10u))return;
     previous=now;
     uint8_t bytes[7];
     /* Status plus BDU-protected XYZ in one transaction; never reuse old data. */
