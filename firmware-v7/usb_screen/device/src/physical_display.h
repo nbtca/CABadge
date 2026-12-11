@@ -29,5 +29,7 @@ bool physical_display_transition_wait(void);
 void physical_display_transition_release(void);
 bool physical_display_transition_active(void);
 /* One shared pool. LVGL and compositor ownership are mutually exclusive. */
-#define PHYSICAL_STAGING_ROWS 16
+/* Each band costs a fixed drain and RAMWRC command, so fewer bands are faster. 32 rows was 6% faster
+   but left BlueMap only 33 KB of DMA RAM against its 32 KB start threshold. */
+#define PHYSICAL_STAGING_ROWS 24
 void *physical_display_transition_buffer(unsigned index);

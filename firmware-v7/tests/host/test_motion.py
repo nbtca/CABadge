@@ -143,6 +143,8 @@ code += r'''
 static void feed(int x,int y,int z,int click,unsigned dt){
  int v[]={x,y,z};regs[0x27]=8;regs[0x39]=click;
  for(int i=0;i<3;i++){uint16_t bits=(uint16_t)(v[i]*16);regs[0x28+i*2]=bits;regs[0x29+i*2]=bits>>8;}
+ /* Asleep the service polls every 40 ms; step so each feed is one real sample. */
+ if(ui_sleep&&dt<40)dt=40;
  fake_ms+=dt;motion_service_poll();
 }
 static void test_service(void){
@@ -153,6 +155,7 @@ static void test_service(void){
  feed(500,-500,1000,0,10);assert(app_x>0&&app_y>0); /* configured screen mapping */
  transition=true;for(int i=0;i<140;i++)feed(0,0,-1000,0,10);assert(!ui_sleep&&pending_face_sleep);
  transition=false;feed(0,0,-1000,0,10);assert(ui_sleep&&automatic_sleep&&sleeps==1);
+ unsigned asleep_before=samples;fake_ms+=10;motion_service_poll();assert(samples==asleep_before); /* asleep: no sample 10 ms later */
  for(int i=0;i<200;i++)feed(0,0,-1000,0,10);assert(ui_sleep&&sleeps==1);
  for(int i=0;i<40;i++)feed(0,0,1000,0,10);assert(!ui_sleep&&!automatic_sleep&&wakes==1&&face_wakes==1);
  ui_sleep=true;for(int i=0;i<140;i++)feed(0,0,-1000,0,10);for(int i=0;i<40;i++)feed(0,0,1000,0,10);
@@ -169,7 +172,7 @@ static void test_service(void){
  feed(1000,0,1000,0,10);for(int i=0;i<6;i++)feed(1000,0,1000,0,10);feed(0,0,1000,0,10);assert(timetiles_shakes==1);
  ui_sleep=true;for(int i=0;i<200;i++)feed(0,0,1000,0,10);
  feed(1000,0,1000,0,10);for(int i=0;i<6;i++)feed(1000,0,1000,0,10);feed(0,0,1000,0,10);assert(!ui_sleep&&timetiles_shakes==1);
- puts("PASS production sensor service: config readback, gravity preserved, mapping, deferred sleep, auto/manual wake, native click, I2C retry/staleness/status");
+ puts("PASS production sensor service: config readback, gravity preserved, mapping, deferred sleep, auto/manual wake, native click, 40 ms asleep cadence, I2C retry/staleness/status");
 }
 int main(void){test_engine();test_grok();test_service();}
 '''

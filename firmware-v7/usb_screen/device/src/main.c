@@ -396,6 +396,22 @@ static void charge_update(int mv){
     health_update(mv);
     badge_ui_charge_state(charge.state==CHARGE_IDLE&&state.usb_host?CHARGE_USB_ONLY:charge.state);
 }
+bool wifi_service_rest(bool rest);
+bool ble_service_rest(bool rest);
+/* Radios stop after two minutes asleep and come back on wake, unless something is using them. */
+enum { RADIO_REST_MS=2*60*1000 };
+static void radio_rest_poll(void){
+    static uint32_t asleep_since;static bool resting,asleep_before;
+    bool asleep=badge_ui_is_asleep();uint32_t now=tick();
+    if(asleep&&!asleep_before)asleep_since=now;
+    asleep_before=asleep;
+    if(!asleep){if(resting){wifi_service_rest(false);ble_service_rest(false);resting=false;}return;}
+    static uint32_t checked;if(resting||now-asleep_since<RADIO_REST_MS||now-checked<2000||wallpaper_busy())return;
+    checked=now;
+    bool wifi=wifi_service_rest(true),ble=ble_service_rest(true);
+    if(!wifi||!ble){wifi_service_rest(false);ble_service_rest(false);asleep_since=now;return;} /* busy: retry later */
+    resting=true;
+}
 static void battery_update(void){
     if(!adc||!calibration){charge_update(-1);return;}
     int sum=0,raw,mv=-1;
@@ -418,12 +434,15 @@ static void service_poll(lv_timer_t *timer){
         measured=runtime_begin();wifi_service_poll();runtime_end(MON_WIFI,measured);
         measured=runtime_begin();ble_service_poll();runtime_end(MON_BLE,measured);
         measured=runtime_begin();motion_service_poll();runtime_end(MON_MOTION,measured);
-        measured=runtime_begin();wallpaper_service_poll();app_service_poll();runtime_end(MON_WALL,measured);
+        /* Screen off: thumbnails and app results have no viewer, so 10 Hz keeps uploads and wake responsive. */
+        static uint32_t wall_tick;bool wall_due=!badge_ui_is_asleep()||tick()-wall_tick>=100;
+        if(wall_due){wall_tick=tick();measured=runtime_begin();wallpaper_service_poll();app_service_poll();runtime_end(MON_WALL,measured);}
         uint32_t finished_session;int finished_result;
         if(wallpaper_finish_result(&finished_session,&finished_result)&&attached){
             uint8_t ack[10]={JX_WALL_FINISH,(uint8_t)finished_result};jx_put32(ack+2,finished_session);send_packet(JX_WALL_ACK,ack,sizeof(ack));
         }
         if(tick()-battery_tick>=2000){measured=runtime_begin();battery_update();runtime_end(MON_BATTERY,measured);battery_tick=tick();}
+        radio_rest_poll();
         measured=runtime_begin();management_poll();runtime_end(MON_MANAGEMENT,measured);
         if(bridge&&attached&&tick()-bridge_seen>5000){attached=false;wallpaper_cancel(1,0);}
         if(monitor_scene>=0){if(!attached||tick()-bridge_seen>5000){monitor_scene=-1;badge_ui_probe_restore(0);}else {unsigned elapsed=tick()-monitor_epoch;if(monitor_remaining&&elapsed>=20*monitor_period)monitor_scene=-1;else badge_ui_probe_scene(monitor_scene,elapsed);}}
