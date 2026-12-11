@@ -24,6 +24,7 @@ static char pending_ssid[33],pending_password[64];
 typedef struct {char ssid[33],password[64];} saved_network_t;
 static saved_network_t history[8];
 static int64_t reconnect_at;
+static bool resting;
 static int remembered(const char *ssid){
     for(int i=0;i<8;i++)if(*history[i].ssid&&!strcmp(history[i].ssid,ssid))return i;
     return -1;
@@ -247,7 +248,7 @@ void wifi_service_poll(void){
     }
     static int64_t last_rssi;
     int64_t now=esp_timer_get_time();
-    if(state->wifi_enabled&&!manual_disconnect&&state->wifi_connected!=1&&!connecting&&!scanning&&*history[0].ssid&&now>=reconnect_at){
+    if(!resting&&state->wifi_enabled&&!manual_disconnect&&state->wifi_connected!=1&&!connecting&&!scanning&&*history[0].ssid&&now>=reconnect_at){
         reconnect_at=now+15000000;scan();
     }
     if(state->wifi_connected==1&&now-last_rssi>=2000000){
@@ -256,6 +257,19 @@ void wifi_service_poll(void){
     }
 }
 
+/* Radio rest stops the radio while keeping wifi_enabled and the saved networks untouched. */
+bool wifi_service_rest(bool rest){
+    if(!initialized||rest==resting)return true;
+    if(rest){
+        if(!state->wifi_enabled||wifi_wallpaper_hotspot_active()||connecting||scanning)return false;
+        ignore_disconnect=state->wifi_connected==1;resting=true;esp_wifi_stop();
+        state->wifi_connected=0;state->wifi_rssi=-127;
+    }else{
+        resting=false;
+        if(state->wifi_enabled&&esp_wifi_start()==ESP_OK){manual_disconnect=false;reconnect_at=0;}
+    }
+    badge_ui_refresh();return true;
+}
 void wifi_service_snapshot(bool *scan_active,bool *connect_active,int *error,badge_wifi_ap_t *aps,int *count){
     *scan_active=scanning;*connect_active=connecting;*error=initialized?last_error:ESP_ERR_INVALID_STATE;
     *count=state->wifi_enabled?visible_count:0;memcpy(aps,visible,*count*sizeof(*aps));

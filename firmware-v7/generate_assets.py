@@ -10,7 +10,7 @@ parser.add_argument('--output-dir',type=Path,default=ROOT,
                     help='Write ui/assets.c and resources/wallpapers/ under this directory.')
 output=parser.parse_args().output_dir
 chars=set(chr(c) for c in range(32,127))
-for path in [ROOT/'ui/badge_ui.c', ROOT/'ui/wifi_panel.c', ROOT/'usb_screen/device/src/wifi_service.c', ROOT/'usb_screen/device/src/ble_service.c', ROOT/'usb_screen/device/src/wallpaper_service.c']:
+for path in [ROOT/'ui/badge_ui.c', ROOT/'ui/wifi_panel.c', ROOT/'usb_screen/device/src/wifi_service.c', ROOT/'usb_screen/device/src/ble_service.c', ROOT/'usb_screen/device/src/wallpaper_service.c', ROOT/'usb_screen/device/src/main.c']:
     chars.update(c for c in path.read_text(encoding='utf-8') if 127<ord(c)<65535)
 chars.update(c for c in (ROOT/'ui/apps.c').read_text(encoding='utf-8') if 127<ord(c)<65535)
 # Retain existing status/error glyphs used by runtime messages.
@@ -20,22 +20,44 @@ grok_chars=set()
 for path in [ROOT/'ui/grok.c', ROOT/'ui/grok_data.h']:
     grok_chars.update(c for c in path.read_text(encoding='utf-8') if 127<ord(c)<65535)
 chars=sorted(chars,key=ord)
+committed_path=ROOT/'ui/assets.c'
+committed=committed_path.read_text(encoding='utf-8') if committed_path.exists() else ''
+
+def committed_glyphs(stem):
+    """Reuse committed glyphs byte for byte: Pillow releases rasterize the same font differently."""
+    found=re.search(stem+r'_unicode\[\]=\{([^}]*)\}',committed)
+    if not found:
+        return {},None
+    codes=[int(x)+32 for x in found.group(1).split(',')]
+    bitmap=[int(x) for x in re.search(stem+r'_bitmap\[\]=\{([^}]*)\}',committed).group(1).split(',')]
+    descs=[tuple(map(int,g)) for g in re.findall(r'\{(\d+),(\d+),(\d+),(\d+),(-?\d+),(-?\d+)\}',re.search(stem+r'_glyphs\[\]=\{(.*?)\};',committed).group(1))]
+    metrics=re.search(r'font'+stem[1:]+r'=\{[^}]*\.line_height=(\d+),\.base_line=(\d+)',committed)
+    return {chr(code):(desc[1:],bitmap[desc[0]:desc[0]+desc[2]*desc[3]]) for code,desc in zip(codes,descs)},tuple(map(int,metrics.groups()))
+
 out=['#include "badge_ui.h"\n']
 for size in [14,18,24,36,56]:
     chars=sorted(base_chars | (grok_chars if size==18 else set()),key=ord)
+    stem=f'f{size}'
+    reuse,metrics=committed_glyphs(stem)
     font=ImageFont.truetype(str(ROOT/'vendor/fonts/NotoSansSC.ttf'),size)
     font.set_variation_by_axes([700 if size>=56 else 600 if size>=24 else 500])
     bounds=[font.getbbox(ch,anchor='ls') for ch in chars]
     ascent=max(-box[1] for box in bounds); descent=max(box[3] for box in bounds)
     line_height=max(size+5,ascent+descent+2)
+    if metrics:
+        line_height=max(line_height,metrics[0]);descent=max(descent,metrics[1]-1)
     bitmap=[]; glyphs=['{0}']
     for ch in chars:
+        if ch in reuse:
+            (advance,w,h,x0,y),pixels=reuse[ch]
+            glyphs.append('{%d,%d,%d,%d,%d,%d}'%(len(bitmap),advance,w,h,x0,y))
+            bitmap.extend(pixels)
+            continue
         x0,y0,x1,y1=font.getbbox(ch,anchor='ls'); w,h=x1-x0,y1-y0
         im=Image.new('L',(max(1,w),max(1,h)))
         ImageDraw.Draw(im).text((-x0,-y0),ch,font=font,fill=255,anchor='ls')
         glyphs.append('{%d,%d,%d,%d,%d,%d}'%(len(bitmap),round(font.getlength(ch)*16),w,h,x0,-y1))
         bitmap.extend(im.tobytes() if h and w else b'')
-    stem=f'f{size}'
     out += [f'static const uint8_t {stem}_bitmap[]={{'+','.join(map(str,bitmap))+'};\n',
             f'static const lv_font_fmt_txt_glyph_dsc_t {stem}_glyphs[]={{'+','.join(glyphs)+'};\n',
             f'static const uint16_t {stem}_unicode[]={{'+','.join(str(ord(c)-32) for c in chars)+'};\n',
