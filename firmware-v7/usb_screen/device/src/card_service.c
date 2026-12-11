@@ -22,6 +22,7 @@
 #define CARD_ORIGIN "https://card.nbtca.space"
 #define CARD_HEADER 4096u
 #define CARD_POLL_US (30LL*60*1000000)
+#define CARD_PRELOAD_MS 2500
 
 static badge_state_t *state;
 static const esp_partition_t *partition;
@@ -302,8 +303,11 @@ void card_service_poll(void){
     static uint32_t loaded=UINT32_MAX,boot_generation;static int wifi=-2;
     card_status_t c;card_service_status(&c);
     if(loaded==UINT32_MAX)boot_generation=c.generation;
-    /* Decoding takes ~0.6 MB of PSRAM and a few hundred ms, so it waits until the card page is opened. */
-    if(c.generation!=loaded&&(badge_ui_current_page()==7||member_card_loaded()||sheet_wanted)){
+    /* The card is decoded once the boot screen has settled, not when the page is first opened: the page is swiped
+       in from a cached snapshot, and a snapshot taken before the decode shows the placeholder instead of the card.
+       It holds ~0.6 MB of PSRAM for as long as the badge runs. */
+    bool settled=lv_tick_get()>=CARD_PRELOAD_MS&&!badge_ui_transition_active();
+    if(c.generation!=loaded&&(settled||badge_ui_current_page()==7||sheet_wanted)){
         loaded=c.generation;
         /* Only the card found at boot can be the one that crashed; a fresh download always loads. */
         if(c.generation==boot_generation&&!load_allowed()){member_card_clear();load_result=-3;badge_ui_notice("社员卡上次加载出错，已跳过");}
@@ -316,6 +320,11 @@ void card_service_poll(void){
             load_done();
             if(member_card_loaded()&&sheet_wanted&&c.phase==CARD_IDLE){sheet_wanted=false;member_card_sheet(NULL,NULL);badge_ui_notice("社员卡已更新");}
         }
+    }
+    if(!member_card_loaded()){
+        const char *hint=load_result==-2||load_result==-3?"长按重新同步社员卡":!c.bound?"长按绑定社员卡"
+            :c.phase==CARD_SYNCING?"正在同步社员卡…":state->wifi_connected!=1?"连上 Wi-Fi 后同步社员卡":"长按同步社员卡";
+        badge_ui_member_hint(hint);
     }
     static bool showing;bool receiving=rx_size&&!want_store;
     if(receiving||showing){showing=receiving;badge_ui_progress(receiving?(int)((uint64_t)rx_got*1000/rx_size):-1);}
