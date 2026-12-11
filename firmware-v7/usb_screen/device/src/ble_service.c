@@ -556,6 +556,18 @@ static int request(command_t command){
     return MG_OK;
 }
 static void enable(bool on){if(!on)management_close();request((command_t){.kind=ENABLE,.flag=on});}
+/* Rest switches BLE off only if it was on, and only when no device is using it. */
+static bool rested;
+bool ble_service_rest(bool rest){
+    if(!initialized||rest==rested)return true;
+    if(rest){
+        if(!observed.enabled)return true;
+        if(observed.inbound||observed.outbound||observed.connecting||observed.scanning)return false;
+        if(request((command_t){.kind=ENABLE,.flag=false})!=MG_OK)return false;
+        rested=true;return true;
+    }
+    rested=false;return request((command_t){.kind=ENABLE,.flag=true})==MG_OK;
+}
 static void scan(void){request((command_t){.kind=SCAN});}
 static void connect_device(const badge_ble_device_t *device){request((command_t){.kind=CONNECT,.device=*device});}
 static void disconnect(bool outgoing_link){request((command_t){.kind=DISCONNECT,.flag=outgoing_link});}

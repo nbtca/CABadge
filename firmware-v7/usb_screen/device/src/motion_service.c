@@ -58,7 +58,9 @@ void motion_service_poll(void){
     static uint32_t previous;
     uint32_t now=(uint32_t)(esp_timer_get_time()/1000);
     if(retrying){if(now-retry_at<1000)return;retrying=false;}
-    if(now-previous<10)return;
+    /* Asleep, only wake gestures matter. The hardware double click is reported over its 400 ms
+       window and a shake spans several samples, so 40 ms polling still sees both. */
+    if(now-previous<(badge_ui_is_asleep()?40u:10u))return;
     previous=now;
     uint8_t bytes[7];
     /* Status plus BDU-protected XYZ in one transaction; never reuse old data. */
@@ -84,7 +86,7 @@ void motion_service_poll(void){
     if(events&MOTION_FACE_DOWN)pending_face_sleep=!asleep;
     if(!detector.down||xyz[2]>=-800||abs(xyz[0])>=250||abs(xyz[1])>=250)pending_face_sleep=false;
     if(events&MOTION_SHAKE){shakes++;if(!asleep)timetiles_shake();}
-    if(events&MOTION_DOUBLE_TAP)taps++;
+    if(events&MOTION_DOUBLE_TAP){taps++;if(!asleep)badge_ui_tap_home();}
     badge_apps_motion(detector.gravity[0]/1000.f,detector.gravity[1]/1000.f,(events&MOTION_SHAKE)!=0,true);
     member_card_motion(detector.gravity[0]/1000.f,detector.gravity[1]/1000.f,true);
     if(!asleep&&pending_face_sleep&&!badge_ui_transition_active()){

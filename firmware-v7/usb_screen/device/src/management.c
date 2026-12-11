@@ -85,6 +85,11 @@ static void make_snapshot(void){
     cJSON *root=cJSON_CreateObject();if(!root)return;
     number(root,"protocol",MG_VERSION);string(root,"product","CABadge");string(root,"firmware",UI_VERSION);
     if(state->battery_mv>=0)number(root,"battery_mv",state->battery_mv);else cJSON_AddNullToObject(root,"battery_mv");
+    cJSON *charge=cJSON_AddObjectToObject(root,"charge");
+    static const char *const charge_states[]={"unknown","idle","charging","full","paused"},*const charge_reasons[]={"none","voltage","temperature","timer"};
+    string(charge,"state",charge_states[state->charge_state]);string(charge,"pause_reason",charge_reasons[state->charge_reason]);
+    boolean(charge,"allowed",state->charge_allowed);boolean(charge,"pin_high",state->charge_pin);boolean(charge,"usb_host",state->usb_host);number(charge,"probe_pullup",state->charge_probe_pullup);number(charge,"probe_pulldown",state->charge_probe_pulldown);number(charge,"probe_drop_mv",state->charge_delta_mv);
+    if(state->die_temp_c>-100)number(charge,"die_temp_c",state->die_temp_c);else cJSON_AddNullToObject(charge,"die_temp_c");
     number(root,"brightness",state->brightness);boolean(root,"asleep",badge_ui_is_asleep());boolean(root,"reduced_motion",state->reduced_motion);
     string(root,"brightness_scope","backlight");
     char motion[512];motion_service_info(motion,sizeof(motion));cJSON_AddItemToObject(root,"motion",cJSON_Parse(motion));

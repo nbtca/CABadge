@@ -7,6 +7,7 @@
 #include "heart_rate.h"
 void badge_ui_connection_cache_stats(char *out,size_t size);
 void badge_ui_battery_sample(int mv);
+void badge_ui_charge_state(int state);
 /* Gallery UI; the action blue comes from the existing association mark. */
 #define UI_BG 0xF4F6F8
 #define UI_SURFACE 0xFFFFFF
@@ -21,6 +22,9 @@ typedef struct {
     bool reduced_motion;
     int wallpaper_index; /* 0 default, 1 ribbons, 2..32 persistent library IDs; persisted selection */
     int battery_mv;
+    int charge_state,charge_reason,charge_delta_mv,die_temp_c;
+    bool charge_allowed,charge_pin,usb_host;
+    int charge_probe_pullup,charge_probe_pulldown;
     int wifi_connected; /* -1 unknown, 0 disconnected, 1 connected */
     int ble_connected;
     int wifi_rssi;
@@ -64,6 +68,7 @@ typedef struct {
 extern const lv_font_t font14, font18, font24, font36, font56, font_notice;
 extern const lv_image_dsc_t badge_logo;
 void badge_ui_click_guard(lv_event_t *event);
+void badge_ui_press(lv_obj_t *object,int width,int height);
 void badge_ui_create(lv_obj_t *parent, badge_state_t *state, void (*save)(void));
 void badge_ui_page(int index, bool animate);
 int badge_ui_current_page(void);
@@ -90,6 +95,7 @@ void badge_management_toggle(void);
 void badge_management_update(bool active,const char *code,unsigned remaining);
 void badge_ui_motion(void);
 void badge_ui_sleep(bool sleep);
+void badge_ui_tap_home(void);
 bool badge_ui_is_asleep(void);
 bool badge_ui_gallery_clean(void);
 void badge_ui_set_photo(const lv_image_dsc_t *photo);
@@ -144,5 +150,7 @@ bool badge_ui_direct_panel(lv_obj_t *panel,int x);
 void badge_ui_direct_panel_end(void);
 
 void badge_ui_storage(uint32_t total_bytes,uint32_t available_bytes,unsigned free_slots,bool valid);
+/* Second line is shown in red and stays empty when there is nothing to warn about. */
+void badge_ui_health(const char *status,const char *warning);
 /* Rim progress for long transfers: permille 0..1000, or -1 to hide. */
 void badge_ui_progress(int permille);
