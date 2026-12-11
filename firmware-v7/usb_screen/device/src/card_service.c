@@ -144,9 +144,13 @@ static void download(void){
     char *header=NULL,fresh[96]={0};
     if(esp_http_client_get_header(c,"ETag",&header)==ESP_OK&&header&&strlen(header)<sizeof(fresh))snprintf(fresh,sizeof(fresh),"%s",header);
     uint8_t *buffer=heap_caps_malloc(4096,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
-    uint32_t crc=0,got=0;bool ok=buffer&&esp_partition_erase_range(partition,0,(CARD_HEADER+(uint32_t)length+4095)&~4095u)==ESP_OK;
+    uint32_t crc=0,got=0,stalls=0;bool ok=buffer&&esp_partition_erase_range(partition,0,(CARD_HEADER+(uint32_t)length+4095)&~4095u)==ESP_OK;
     while(ok&&got<length){
-        int n=esp_http_client_read(c,(char*)buffer,4096);if(n<=0){ok=false;error=-3;break;}
+        int n=esp_http_client_read(c,(char*)buffer,4096);
+        /* A read that times out returns EAGAIN and can be retried; Wi-Fi shares the radio with BLE and can stall. */
+        if(n==-ESP_ERR_HTTP_EAGAIN&&++stalls<=6)continue;
+        if(n<=0){ok=false;error=-3;break;}
+        stalls=0;
         if(got+n>length){ok=false;break;}
         ok=esp_partition_write(partition,CARD_HEADER+got,buffer,n)==ESP_OK;crc=card_crc32(crc,buffer,n);got+=n;
     }
