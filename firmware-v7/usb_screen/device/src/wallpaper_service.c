@@ -499,6 +499,11 @@ void wallpaper_service_poll(void){
         if(!operation)eaf_wallpaper_hold(false);
     xSemaphoreGive(lock);
     }
+    if(lock&&xSemaphoreTake(lock,0)==pdTRUE){
+        /* Phase 1 is receiving; anything else (idle, committing, done, failed) hides the rim. */
+        int permille=phase==1&&upload.size?(int)((uint64_t)received*1000/upload.size):-1;
+        xSemaphoreGive(lock);badge_ui_progress(permille);
+    }
     static int64_t last;int64_t now=esp_timer_get_time();
     if(now-last>1000000){
         hotspot=wifi_wallpaper_hotspot_active();

@@ -81,6 +81,9 @@ void badge_ui_request(int operation,int value);
 bool badge_ui_select_wallpaper(int index);
 void badge_ui_notice(const char *message);
 void badge_ui_notification(const ancs_notice_t *notice);
+void badge_ui_card_hold(void (*hold)(void));
+/* The line under the member card placeholder, shown while no card is loaded. */
+void badge_ui_member_hint(const char *text);
 void badge_ui_connected(bool connected);
 void badge_ui_wall_pending(bool pending);
 void badge_ui_external_panel(lv_obj_t *panel,bool open);
@@ -149,3 +152,5 @@ void badge_ui_direct_panel_end(void);
 void badge_ui_storage(uint32_t total_bytes,uint32_t available_bytes,unsigned free_slots,bool valid);
 /* Second line is shown in red and stays empty when there is nothing to warn about. */
 void badge_ui_health(const char *status,const char *warning);
+/* Rim progress for long transfers: permille 0..1000, or -1 to hide. */
+void badge_ui_progress(int permille);
