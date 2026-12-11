@@ -60,6 +60,7 @@ typedef struct {
 extern const lv_font_t font14, font18, font24, font36, font56;
 extern const lv_image_dsc_t badge_logo;
 void badge_ui_click_guard(lv_event_t *event);
+void badge_ui_press(lv_obj_t *object,int width,int height);
 void badge_ui_create(lv_obj_t *parent, badge_state_t *state, void (*save)(void));
 void badge_ui_page(int index, bool animate);
 int badge_ui_current_page(void);
@@ -82,6 +83,7 @@ void badge_management_toggle(void);
 void badge_management_update(bool active,const char *code,unsigned remaining);
 void badge_ui_motion(void);
 void badge_ui_sleep(bool sleep);
+void badge_ui_tap_home(void);
 bool badge_ui_is_asleep(void);
 bool badge_ui_gallery_clean(void);
 void badge_ui_set_photo(const lv_image_dsc_t *photo);

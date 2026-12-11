@@ -52,7 +52,7 @@ static lv_obj_t *label(lv_obj_t *p,const char *value,int x,int y,int width,const
 static lv_obj_t *button(lv_obj_t *p,const char *value,int x,int y,int w,int h,lv_event_cb_t callback){
     lv_obj_t *o=surface(p,x,y,w,h,UI_SURFACE,16);lv_obj_add_flag(o,LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_bg_color(o,lv_color_hex(UI_SELECTED),LV_STATE_PRESSED);
-    lv_obj_t *l=label(o,value,0,0,w,&font14,UI_TEXT);lv_obj_set_style_text_align(l,LV_TEXT_ALIGN_CENTER,0);lv_obj_center(l);
+    lv_obj_t *l=label(o,value,0,0,w,&font14,UI_TEXT);lv_obj_set_style_text_align(l,LV_TEXT_ALIGN_CENTER,0);lv_obj_center(l);badge_ui_press(o,w,h);
     if(!strcmp(value,"‹")){lv_obj_set_style_text_font(l,&font24,0);lv_obj_set_style_bg_opa(o,0,0);}
     lv_obj_add_event_cb(o,badge_ui_click_guard,LV_EVENT_ALL,NULL);
     if(callback)lv_obj_add_event_cb(o,callback,LV_EVENT_CLICKED,NULL);

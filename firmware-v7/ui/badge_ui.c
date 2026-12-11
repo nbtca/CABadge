@@ -99,6 +99,12 @@ void badge_ui_click_guard(lv_event_t *e){
     if((consumed||badge_ui_transition_active())&&(code==LV_EVENT_SHORT_CLICKED||code==LV_EVENT_CLICKED||code==LV_EVENT_LONG_PRESSED))lv_event_stop_processing(e);
 }
 static float clamp(float x,float a,float b){return x<a?a:x>b?b:x;}
+/* UIScrollView rubber band, c=0.55: the spring in target() brings the page back. */
+static float rubber(float x,float a,float b){
+    if(x<a)return a-(1-1/((a-x)*.55f+1));
+    if(x>b)return b+(1-1/((x-b)*.55f+1));
+    return x;
+}
 static void shown(lv_obj_t *o,bool yes){if(!o)return;ui_transition_cache_show(o,yes);}
 static lv_obj_t *box(lv_obj_t *p,int x,int y,int w,int h,uint32_t color,int radius){
     lv_obj_t *o=lv_obj_create(p);lv_obj_remove_style_all(o);lv_obj_set_pos(o,x,y);lv_obj_set_size(o,w,h);
@@ -203,11 +209,23 @@ static lv_obj_t *text(lv_obj_t *p,const char *value,int x,int y,int w,const lv_f
 static lv_obj_t *center(lv_obj_t *p,const char *value,int x,int y,int w,const lv_font_t *font,uint32_t color){
     lv_obj_t *o=text(p,value,x,y,w,font,color);lv_obj_set_style_text_align(o,LV_TEXT_ALIGN_CENTER,0);return o;
 }
+/* Shrinks the background only: transform_scale would render the button through a layer. */
+void badge_ui_press(lv_obj_t *o,int w,int h){
+    static const lv_style_prop_t props[]={LV_STYLE_TRANSFORM_WIDTH,LV_STYLE_TRANSFORM_HEIGHT,LV_STYLE_BG_COLOR,0};
+    static lv_style_transition_dsc_t in,out;
+    if(!in.props){
+        lv_style_transition_dsc_init(&in,props,lv_anim_path_ease_out,60,0,NULL);
+        lv_style_transition_dsc_init(&out,props,lv_anim_path_ease_out,180,0,NULL);
+    }
+    lv_obj_set_style_transform_width(o,-(w/50>2?w/50:2),LV_STATE_PRESSED);
+    lv_obj_set_style_transform_height(o,-(h/50>2?h/50:2),LV_STATE_PRESSED);
+    lv_obj_set_style_transition(o,&in,LV_STATE_PRESSED);lv_obj_set_style_transition(o,&out,0);
+}
 static lv_obj_t *button(lv_obj_t *p,const char *value,int x,int y,int w,int h,lv_event_cb_t cb,int arg){
     lv_obj_t *o=box(p,x,y,w,h,UI_SURFACE,18);lv_obj_add_flag(o,LV_OBJ_FLAG_CLICKABLE);
     lv_obj_remove_flag(o,LV_OBJ_FLAG_GESTURE_BUBBLE|LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_set_style_bg_color(o,lv_color_hex(UI_SELECTED),LV_STATE_PRESSED);lv_obj_set_style_opa(o,110,LV_STATE_DISABLED);
-    lv_obj_t *l=center(o,value,0,0,w,&font18,UI_TEXT);lv_obj_center(l);
+    lv_obj_t *l=center(o,value,0,0,w,&font18,UI_TEXT);lv_obj_center(l);badge_ui_press(o,w,h);
     lv_obj_add_event_cb(o,badge_ui_click_guard,LV_EVENT_ALL,NULL);
     if(cb)lv_obj_add_event_cb(o,cb,LV_EVENT_SHORT_CLICKED,(void*)(intptr_t)arg);
     return o;
@@ -354,11 +372,11 @@ static bool direct_layout(void){
         if(detail_from){objects[n]=detail_from;xy[n*2]=vx-(int)lroundf(detail_direction*w*detail_motion.value);xy[n*2+1]=vy;n++;}
         if(detail_to){objects[n]=detail_to;xy[n*2]=vx+(int)lroundf(detail_direction*w*(1-detail_motion.value));xy[n*2+1]=vy;n++;}
     }else if((drawer_motion.moving&&(fabsf(drawer_motion.value-drawer_motion.target)>.0001f||fabsf(drawer_motion.velocity)>.0001f))||(drag.down&&drag.moved&&drag.owner!=3)){
-        float d=clamp(drawer_motion.value,-1,1);int i=d>0||(d==0&&drawer_motion.target>0);
+        float d=clamp(drawer_motion.value,-1.4f,1.4f);int i=d>0||(d==0&&drawer_motion.target>0);
         objects[0]=home[display_index?1:0];xy[0]=xy[1]=0;
         objects[1]=drawer_content[i];xy[2]=0;xy[3]=(int)lroundf(i?360*(1-d):-360*(1+d));n=2;
     }else {
-        float v=clamp(display_motion.value,0,1);objects[0]=home[0];objects[1]=home[1];
+        float v=clamp(display_motion.value,-.4f,1.4f);objects[0]=home[0];objects[1]=home[1];
         xy[0]=(int)lroundf(-360*v);xy[1]=0;xy[2]=(int)lroundf(360*(1-v));xy[3]=0;n=2;
     }
     for(unsigned i=0;i<n;i++)ui_transition_cache_request(objects[i]);
@@ -372,8 +390,8 @@ static void layout(void){
         transition_input(true,owner);return;
     }
     transition_input(false,99);
-    float x=clamp(display_motion.value,0,1);lv_obj_set_x(home[0],(int)lroundf(-360*x));lv_obj_set_x(home[1],(int)lroundf(360*(1-x)));
-    float d=clamp(drawer_motion.value,-1,1);shown(drawers[0],d<0);shown(drawers[1],d>0);
+    float x=clamp(display_motion.value,-.4f,1.4f);lv_obj_set_x(home[0],(int)lroundf(-360*x));lv_obj_set_x(home[1],(int)lroundf(360*(1-x)));
+    float d=clamp(drawer_motion.value,-1.4f,1.4f);shown(drawers[0],d<0);shown(drawers[1],d>0);
     lv_obj_set_y(drawers[0],(int)lroundf(-360*(1+d)));lv_obj_set_y(drawers[1],(int)lroundf(360*(1-d)));
     if(detail_from)lv_obj_set_x(detail_from,(int)lroundf(-detail_direction*(connection_local?250:360)*detail_motion.value));
     if(detail_to)lv_obj_set_x(detail_to,(int)lroundf(detail_direction*(connection_local?250:360)*(1-detail_motion.value)));
@@ -451,8 +469,8 @@ static void drag_event(lv_event_t *e){
         uint32_t elapsed=now-drag.time;
         if(elapsed>100)drag.velocity=0;
         if(drag.moved&&drag.owner!=0){
-            if(drag.owner==3){display_motion.value=clamp(drag.base-dx/360.f,0,1);layout();}
-            else {drawer_motion.value=clamp(drag.base-dy/360.f,drag.owner<0?-1:0,drag.owner<0?0:1);layout();}
+            if(drag.owner==3){display_motion.value=rubber(drag.base-dx/360.f,0,1);layout();}
+            else {drawer_motion.value=rubber(drag.base-dy/360.f,drag.owner<0?-1:0,drag.owner<0?0:1);layout();}
             if(elapsed)drag.velocity=.6f*drag.velocity+.4f*((drag.owner==3?-(p.x-drag.last_x)/360.f:-(p.y-drag.last_y)/360.f)*1000.f/elapsed);
         }
         drag.last_x=p.x;drag.last_y=p.y;drag.time=now;
@@ -478,7 +496,27 @@ static void transition_input(bool active,int owner){
 }
 static void draggable(lv_obj_t *o,int owner){lv_obj_add_flag(o,LV_OBJ_FLAG_CLICKABLE);lv_obj_remove_flag(o,LV_OBJ_FLAG_GESTURE_BUBBLE);lv_obj_add_event_cb(o,badge_ui_click_guard,LV_EVENT_ALL,NULL);lv_obj_add_event_cb(o,drag_event,LV_EVENT_ALL,(void*)(intptr_t)owner);}
 static void go(lv_event_t *e){badge_ui_page((int)(intptr_t)lv_event_get_user_data(e),true);}
-static void header(lv_obj_t *p,const char *title,int parent){lv_obj_t *b=button(p,"‹",85,36,44,44,go,parent);lv_obj_set_style_bg_opa(b,0,0);lv_obj_set_style_text_font(lv_obj_get_child(b,0),&font24,0);center(p,title,124,31,145,&font24,UI_TEXT);}
+/* Every detail page can go back two ways: the ‹ button, or a swipe right that starts at the left rim.
+   Back buttons are raised above page content once all pages exist, so later widgets cannot cover them. */
+static lv_obj_t *back_buttons[5];static int back_count;
+enum { EDGE_START=45, EDGE_DISTANCE=70 };
+static lv_point_t edge_from;static bool edge_armed;
+static void edge_back(lv_event_t *e){
+    lv_event_code_t code=lv_event_get_code(e);lv_indev_t *in=lv_indev_active();if(!in)return;
+    lv_point_t p;lv_indev_get_point(in,&p);
+    if(code==LV_EVENT_PRESSED){edge_from=p;edge_armed=p.x<EDGE_START;}
+    else if(code==LV_EVENT_PRESS_LOST)edge_armed=false;
+    else if(code==LV_EVENT_RELEASED&&edge_armed){
+        edge_armed=false;int dx=p.x-edge_from.x,dy=p.y-edge_from.y;
+        if(dx>EDGE_DISTANCE&&abs(dy)<dx)badge_ui_page((int)(intptr_t)lv_event_get_user_data(e),true);
+    }
+}
+static void header(lv_obj_t *p,const char *title,int parent){
+    lv_obj_t *b=button(p,"‹",85,36,44,44,go,parent);lv_obj_set_style_bg_opa(b,0,0);lv_obj_set_style_text_font(lv_obj_get_child(b,0),&font24,0);
+    lv_obj_set_ext_click_area(b,10);center(p,title,124,31,145,&font24,UI_TEXT);
+    if(back_count<5)back_buttons[back_count++]=b;
+    lv_obj_add_flag(p,LV_OBJ_FLAG_CLICKABLE);lv_obj_add_event_cb(p,edge_back,LV_EVENT_ALL,(void*)(intptr_t)parent);
+}
 static void delete_clicked(lv_event_t *e){
     (void)e;int id=item_id(selection);if(id<2)return;
     if(delete_confirm!=id){delete_confirm=id;preview_label();return;}
@@ -588,6 +626,7 @@ void badge_ui_create(lv_obj_t *parent,badge_state_t *state,void (*save)(void)){
         while(lv_obj_get_child(drawers[j],0)!=drawer_content[j])lv_obj_set_parent(lv_obj_get_child(drawers[j],0),drawer_content[j]);
         ui_transition_cache_register(drawer_content[j],true);ui_transition_cache_identify(drawer_content[j],2+j);ui_transition_cache_keep(drawer_content[j],true);
     }
+    for(int j=0;j<back_count;j++)lv_obj_move_foreground(back_buttons[j]);
     for(int j=0;j<5;j++){ui_transition_cache_register(details[j],false);ui_transition_cache_identify(details[j],10+j);}
     for(int j=0;j<2;j++){ui_transition_cache_register(home[j],true);ui_transition_cache_identify(home[j],j);ui_transition_cache_keep(home[j],j==0);}
     transition_input_layer=box(lv_layer_top(),0,0,360,360,0,0);
@@ -739,6 +778,14 @@ void badge_ui_connected(bool on){connected=on;if(!on){applying=false;badge_ui_re
 void badge_ui_wall_pending(bool pending){ui_transition_cache_invalidate(home[0]);wall_pending=pending;shown(photo,wallpaper(s->wallpaper_index)&&!pending);if(!pending)applying=false;gallery_layout();preview_label();}
 void badge_ui_settings(int v,bool r){brightness_preview=-1;s->brightness=v;s->reduced_motion=r;badge_ui_refresh();if(save_settings)save_settings();}
 void badge_ui_motion(void){if(sleeping)badge_ui_sleep(false);}
+/* Double tap on the case while awake: go home from anywhere outside the apps, which use motion. */
+void badge_ui_tap_home(void){
+    int app,loading,error,tiles,players;badge_apps_status(&app,&loading,&error,&tiles,&players);
+    if(sleeping||app>=0||current>8||badge_ui_transition_active()||ui_transition_cache_direct_active()||drag.down)return;
+    if(current==0&&!display_index)return;
+    if(current==7){badge_ui_page(0,true);return;}
+    badge_ui_page(display_index?7:0,true);
+}
 void badge_ui_sleep(bool asleep){if(asleep){ui_transition_cache_direct_end();direct_external=false;transition_input(false,99);}if(asleep)brightness_preview=-1;if(asleep&&current==8)badge_ui_page(display_index?7:0,false);sleeping=asleep;wallpaper_playback();badge_ui_perf_enable(perf_enabled);shown(sleep_cover,asleep);if(asleep){lv_obj_move_foreground(sleep_cover);shown(toast,false);shown(status,false);}last_tick=lv_tick_get();}
 bool badge_ui_is_asleep(void){return sleeping;}
 bool badge_ui_gallery_clean(void){return current==0&&lv_obj_has_flag(status,LV_OBJ_FLAG_HIDDEN);}
