@@ -60,6 +60,11 @@ int main(int argc,char **argv){
 ''')
 env = dict(os.environ, TEMP=str(TEST_TEMP), TMP=str(TEST_TEMP), ZIG_GLOBAL_CACHE_DIR=str(BUILD_ROOT / 'zig-cache'))
 exe = out / 'check.exe'
+# On x86 hosts miniz switches to unaligned word copies, which UBSan traps on; the Xtensa firmware never takes
+# that path. Only the vendored miniz object skips the alignment check.
+miniz = out / 'miniz.o'
+subprocess.run([str(ZIG), 'cc', '-c', '-O2', '-fsanitize=undefined', '-fno-sanitize=alignment', str(ROOT / 'usb_screen/device/src/pngle/miniz.c'),
+                '-o', str(miniz)], env=env, check=True)
 subprocess.run([str(ZIG), 'cc', '-O2', '-UNDEBUG', '-fsanitize=undefined', '-I', str(ROOT / 'ui'), '-I', str(ROOT), str(out / 'check.c'),
-                str(ROOT / 'usb_screen/device/src/card_inflate.c'), str(ROOT / 'usb_screen/device/src/pngle/miniz.c'), '-I', str(ROOT / 'usb_screen/device/src'), '-o', str(exe)], env=env, check=True)
+                str(ROOT / 'usb_screen/device/src/card_inflate.c'), str(miniz), '-I', str(ROOT / 'usb_screen/device/src'), '-o', str(exe)], env=env, check=True)
 subprocess.run([str(exe), str(out)], check=True)
